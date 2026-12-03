@@ -74,6 +74,7 @@ if ($pdo instanceof PDO) {
 
     <div class="header dashboard-vendedor__header">
         <div>
+            <p class="dashboard-vendedor__eyebrow">Panel de operaciones</p>
             <h2 class="dashboard-vendedor__title">MarketPlus - Panel de Vendedor</h2>
             <p class="dashboard-vendedor__greeting">¡Hola, <?php echo htmlspecialchars($nombreUsuario); ?>! ¿Qué haremos hoy?</p>
         </div>
