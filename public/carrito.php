@@ -167,7 +167,6 @@ if (isset($_POST['finalizar_compra']) && !empty($carrito)) {
                 <div class="menu-desplegable">
                     <a href="<?php echo BASE_URL; ?>/index.php">Catálogo Principal</a>
                     <a href="<?php echo BASE_URL; ?>/public/carrito.php">Ver Carrito</a>
-                    <a href="<?php echo BASE_URL; ?>/supervisor/devoluciones.php">Gestor de Devoluciones</a>
                     
                     <div class="menu-divider"></div>
                     
