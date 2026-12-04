@@ -218,7 +218,7 @@ if ($pdo) {
                     </a>
                 </div>
                 <div class="col-12 col-sm-6 col-lg-4">
-                    <a href="../ventas/reportes_ventas.php" class="quick-card module-card card h-100">
+                    <a href="../ventas/reporte_ventas.php" class="quick-card module-card card h-100">
                         <div class="card-body d-flex align-items-start gap-3">
                             <span class="module-icon"><i class="bi bi-bar-chart-line"></i></span>
                             <div><h6 class="card-title mb-1">Reporte de Ventas</h6><p>Consultar el reporte detallado de ventas.</p></div>

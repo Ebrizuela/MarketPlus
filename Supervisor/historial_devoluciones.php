@@ -4,13 +4,18 @@ session_start();
 
 require_once __DIR__ . '/../funciones/conexion.php';
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../funciones/navegacion.php';
 $pdo = conectar();
 
 requerirRol(['administrador', 'supervisor', 'vendedor']);
 
 $esAdmin = esAdmin();
 $rolActual = $_SESSION['usuario']['rol'] ?? null;
+$urlDashboard = null;
+if ($rolActual === 'administrador') {
+    $urlDashboard = BASE_URL . '/administrador/index.php';
+} elseif ($rolActual === 'supervisor') {
+    $urlDashboard = BASE_URL . '/Supervisor/index.php';
+}
 
 $devoluciones = [];
 try {
@@ -37,86 +42,93 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Historial de Devoluciones - MarketPlus</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>/css/estilos.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" href="<?php echo BASE_URL; ?>/css/marketplus.css">
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>/css/navegacion.css">
     <link rel="stylesheet" href="../css/marketplus-theme.css?v=1">
 </head>
 <body>
 
-<?php renderNavegacion(null, BASE_URL . '/index.php'); ?>
 <div class="container">
 
-    <div class="header">
+    <div class="header dashboard-header">
         <div>
-            <h2 style="margin:0; color: #2563eb;">MarketPlus - Historial</h2>
+            <p class="text-uppercase text-primary fw-semibold mb-1 small">Panel de operaciones</p>
+            <div class="d-flex align-items-center flex-wrap gap-3 mb-1">
+                <h2 class="mb-0">Historial de devoluciones</h2>
+                <span class="badge bg-primary rounded-pill fs-6 px-3 py-2">Modo <?php echo $esAdmin ? 'Administrador' : htmlspecialchars(ucfirst($rolActual ?? 'usuario')); ?></span>
+            </div>
+            <p class="text-muted mb-0">Consulta las devoluciones registradas en MarketPlus.</p>
         </div>
 
-        <div style="display: flex; gap: 15px; align-items: center;">
-            <?php if ($esAdmin): ?>
-                <span style="background: #10b981; color: white; padding: 6px 12px; border-radius: 20px; font-weight: 600; font-size: 13px;">Modo Admin</span>
-            <?php else: ?>
-                <span style="background: #3b82f6; color: white; padding: 6px 12px; border-radius: 20px; font-weight: 600; font-size: 13px;">Modo <?php echo htmlspecialchars(ucfirst($rolActual)); ?></span>
-            <?php endif; ?>
-
-            <div class="menu-hamburguesa-container">
-                <button class="btn-hamburguesa" aria-label="Abrir menú">☰ Menú</button>
-                <div class="menu-desplegable">
-                    <a href="<?php echo BASE_URL; ?>/index.php">Catálogo Principal</a>
-                    <a href="<?php echo BASE_URL; ?>/public/carrito.php">Ver Carrito</a>
-                    <a href="<?php echo BASE_URL; ?>/supervisor/devoluciones.php">Registrar Devolución</a>
-                    <a href="<?php echo BASE_URL; ?>/supervisor/historial_devoluciones.php">Historial de Devoluciones</a>
-                    <div class="menu-divider"></div> 
-                    <a href="<?php echo BASE_URL; ?>/includes/logout.php" class="item-logout">Cerrar Sesión</a>
-                </div>
-            </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a class="mp-btn mp-btn-primary" href="<?php echo BASE_URL; ?>/supervisor/devoluciones.php">&larr; Registrar devolución</a>
         </div>
     </div>
 
-    <div class="card">
-        <h3 style="margin-bottom: 20px;">Historial General de Devoluciones</h3>
+    <nav class="d-flex justify-content-start align-items-center mb-3" aria-label="Navegación">
+        <div class="mp-nav-group">
+            <?php if ($urlDashboard !== null): ?>
+                <a href="<?php echo htmlspecialchars($urlDashboard, ENT_QUOTES, 'UTF-8'); ?>" class="mp-btn mp-btn-outline">&larr; Volver al dashboard</a>
+            <?php endif; ?>
+            <a href="<?php echo htmlspecialchars(BASE_URL . '/index.php', ENT_QUOTES, 'UTF-8'); ?>" class="mp-btn mp-btn-primary">&#8962; Inicio</a>
+        </div>
+    </nav>
+
+    <div class="card panel-card">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+            <div>
+                <h3>Devoluciones registradas</h3>
+                <p class="text-muted">Detalle de los movimientos de devolución registrados.</p>
+            </div>
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2"><?php echo count($devoluciones); ?> registro<?php echo count($devoluciones) === 1 ? '' : 's'; ?></span>
+        </div>
 
         <?php if (empty($devoluciones)): ?>
-            <p style="text-align: center; color: var(--text-muted); padding: 20px 0;">No hay devoluciones registradas en el sistema.</p>
+            <p class="alert alert-light text-center mb-0">Aún no hay devoluciones registradas. Cuando registres una devolución, aparecerá aquí.</p>
         <?php else: ?>
-            <table style="width: 100%; border-collapse: collapse;">
-                <thead>
-                    <tr style="border-bottom: 2px solid var(--border-color); text-align: left;">
-                        <th style="padding: 12px 10px;">Folio</th>
-                        <th style="padding: 12px 10px;">Venta</th>
-                        <th style="padding: 12px 10px;">Producto</th>
-                        <th style="padding: 12px 10px;">Cantidad</th>
-                        <th style="padding: 12px 10px;">Motivo</th>
-                        <th style="padding: 12px 10px;">Registró</th>
-                        <th style="padding: 12px 10px;">Fecha</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($devoluciones as $d): ?>
-                    <tr style="border-bottom: 1px solid var(--border-color);">
-                        <td style="padding: 10px; font-weight: 700; color: #2563eb;"><?php echo htmlspecialchars($d['folio']); ?></td>
-                        <td style="padding: 10px;">#<?php echo (int)$d['id_ventas']; ?></td>
-                        <td style="padding: 10px;">
-                            <?php echo htmlspecialchars($d['producto'] ?? 'Producto eliminado'); ?>
-                            <?php if (!empty($d['codigo'])): ?>
-                                <br><small style="color:#94a3b8;">Código: <?php echo htmlspecialchars($d['codigo']); ?></small>
-                            <?php endif; ?>
-                        </td>
-                        <td style="padding: 10px;"><?php echo (int)$d['cantidad']; ?></td>
-                        <td style="padding: 10px;"><?php echo htmlspecialchars($d['motivo']); ?></td>
-                        <td style="padding: 10px;">
-                            <?php 
-                            if (!empty($d['func_nombre'])) {
-                                echo htmlspecialchars($d['func_nombre'] . ' ' . $d['func_apellido']);
-                            } else {
-                                echo '<em style="color:#94a3b8;">N/A</em>';
-                            }
-                            ?>
-                        </td>
-                        <td style="padding: 10px; color: var(--text-muted); font-size: 13px;"><?php echo date('d/m/Y H:i', strtotime($d['fecha'])); ?></td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Venta</th>
+                            <th>Producto</th>
+                            <th>Cantidad</th>
+                            <th>Motivo</th>
+                            <th>Registró</th>
+                            <th>Fecha</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($devoluciones as $d): ?>
+                        <tr>
+                            <td><span class="badge bg-primary-subtle text-primary"><?php echo htmlspecialchars($d['folio']); ?></span></td>
+                            <td><strong>#<?php echo (int)$d['id_ventas']; ?></strong></td>
+                            <td>
+                                <strong><?php echo htmlspecialchars($d['producto'] ?? 'Producto eliminado'); ?></strong>
+                                <?php if (!empty($d['codigo'])): ?>
+                                    <br><small class="text-muted">Código: <?php echo htmlspecialchars($d['codigo']); ?></small>
+                                <?php endif; ?>
+                            </td>
+                            <td><span class="badge bg-success-subtle text-success"><?php echo (int)$d['cantidad']; ?></span></td>
+                            <td><?php echo htmlspecialchars($d['motivo']); ?></td>
+                            <td>
+                                <?php 
+                                if (!empty($d['func_nombre'])) {
+                                    echo htmlspecialchars($d['func_nombre'] . ' ' . $d['func_apellido']);
+                                } else {
+                                    echo '<em class="text-muted">N/A</em>';
+                                }
+                                ?>
+                            </td>
+                            <td class="text-muted text-nowrap"><?php echo date('d/m/Y H:i', strtotime($d['fecha'])); ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
         <?php endif; ?>
     </div>
 

@@ -8,7 +8,7 @@ function normalizarRut(string $rut): string
 function validarRut(string $rut): bool
 {
     $rut = trim($rut);
-    if (!preg_match('/^(?:[0-9]{7,8}|[0-9]{1,2}(?:\.[0-9]{3}){2})-[0-9kK]$/D', $rut)) {
+    if (!preg_match('/^(?:(?:[0-9]{7,8})|(?:[0-9]{1,2}(?:\.[0-9]{3}){2}))-[0-9kK]$/D', $rut)) {
         return false;
     }
 

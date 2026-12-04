@@ -1,23 +1,31 @@
 let listaProductos = [];
 let detalleVenta = [];
 let controladorBusqueda = null;
+let rutVerificado = false;
+let rutVerificacionPendiente = false;
 let rutBuscado = '';
+let versionBusquedaRut = 0;
 
 const formatoMoneda = new Intl.NumberFormat('es-CL', {
     maximumFractionDigits: 0
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('rut_cliente').addEventListener('input', validarRutEnCampo);
-    document.getElementById('rut_cliente').addEventListener('blur', buscarClienteSiValido);
+    document.getElementById('rut_cliente').addEventListener('input', manejarEntradaRut);
+    document.getElementById('rut_cliente').addEventListener('blur', manejarSalidaRut);
+    document.getElementById('rut_cliente').addEventListener('keydown', manejarTeclaRut);
+    document.getElementById('nombre_cliente').addEventListener('input', actualizarEstadoBotonGuardar);
     document.getElementById('verificar_cliente').addEventListener('click', validarYBuscarCliente);
     document.getElementById('crear_cliente').addEventListener('click', crearCliente);
     document.getElementById('agregar_producto').addEventListener('click', agregarProducto);
     document.getElementById('finalizar_venta').addEventListener('click', finalizarVenta);
     document.getElementById('select_producto').addEventListener('change', actualizarLimiteCantidad);
+    document.getElementById('tabla_detalle').addEventListener('input', actualizarDetalleEnEdicion);
     document.getElementById('tabla_detalle').addEventListener('change', actualizarCantidad);
     document.getElementById('tabla_detalle').addEventListener('click', manejarAccionDetalle);
+    document.getElementById('id_medio_pago').addEventListener('change', actualizarEstadoBotonGuardar);
 
+    actualizarEstadoBotonGuardar();
     cargarProductos();
 });
 
@@ -35,9 +43,68 @@ function normalizarRut(rut) {
     return rut.trim().replace(/[.-]/g, '').toUpperCase();
 }
 
+function limpiarRutParaFormato(rut) {
+    return rut.replace(/[^0-9kK]/g, '').toUpperCase().slice(0, 9);
+}
+
+function agruparDigitosRut(digitos) {
+    return digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function formatearRut(rut) {
+    const limpio = limpiarRutParaFormato(rut);
+    if (limpio.length <= 7) {
+        return agruparDigitosRut(limpio);
+    }
+
+    const cuerpo = limpio.slice(0, -1);
+    const digitoVerificador = limpio.slice(-1);
+    return `${agruparDigitosRut(cuerpo)}-${digitoVerificador}`;
+}
+
+function posicionCursorRut(rut, cantidadCaracteres) {
+    if (cantidadCaracteres === 0) {
+        return 0;
+    }
+
+    let encontrados = 0;
+    for (let indice = 0; indice < rut.length; indice += 1) {
+        if (/[0-9K]/.test(rut[indice])) {
+            encontrados += 1;
+            if (encontrados === cantidadCaracteres) {
+                let posicion = indice + 1;
+                while (posicion < rut.length && /[.-]/.test(rut[posicion])) {
+                    posicion += 1;
+                }
+                return posicion;
+            }
+        }
+    }
+
+    return rut.length;
+}
+
+function formatearRutEnCampo(campo) {
+    const posicionOriginal = campo.selectionStart === null
+        ? campo.value.length
+        : campo.selectionStart;
+    const caracteresAntes = limpiarRutParaFormato(campo.value.slice(0, posicionOriginal)).length;
+    const rutFormateado = formatearRut(campo.value);
+    if (rutFormateado === campo.value) {
+        return false;
+    }
+
+    campo.value = rutFormateado;
+    campo.setSelectionRange(
+        posicionCursorRut(rutFormateado, caracteresAntes),
+        posicionCursorRut(rutFormateado, caracteresAntes)
+    );
+    return true;
+}
+
 function validarRut(rut) {
     const valor = rut.trim();
-    const formatoValido = /^(?:\d{7,8}|\d{1,2}(?:\.\d{3}){2})-[\dkK]$/.test(valor);
+    const formatoValido = /^(?:\d{7,8}-[\dkK]|\d{1,2}(?:\.\d{3}){2}-[\dkK]|\d{7,8}[\dkK])$/.test(valor);
     if (!formatoValido) {
         return false;
     }
@@ -60,6 +127,30 @@ function validarRut(rut) {
     return normalizado.slice(-1) === digitoEsperado;
 }
 
+function manejarEntradaRut(evento) {
+    formatearRutEnCampo(evento.currentTarget);
+    validarRutEnCampo();
+}
+
+function manejarSalidaRut(evento) {
+    if (formatearRutEnCampo(evento.currentTarget)) {
+        validarRutEnCampo();
+    }
+    buscarClienteSiValido();
+}
+
+function manejarTeclaRut(evento) {
+    if (evento.key !== 'Enter') {
+        return;
+    }
+
+    evento.preventDefault();
+    if (formatearRutEnCampo(evento.currentTarget)) {
+        validarRutEnCampo();
+    }
+    validarYBuscarCliente();
+}
+
 function actualizarFeedbackRut(mensaje, tipo = '') {
     const feedback = document.getElementById('rut-feedback');
     feedback.className = `feedback-text${tipo ? ` ${tipo}` : ''}`;
@@ -67,32 +158,45 @@ function actualizarFeedbackRut(mensaje, tipo = '') {
 }
 
 function limpiarClienteSeleccionado() {
+    rutVerificado = false;
     document.getElementById('id_cliente').value = '';
-    document.getElementById('nombre_cliente').value = '';
+    const campoNombre = document.getElementById('nombre_cliente');
+    campoNombre.value = '';
+    campoNombre.readOnly = true;
+    campoNombre.placeholder = 'Búsqueda por RUT...';
     rutBuscado = '';
+    actualizarEstadoBotonGuardar();
 }
 
 function validarRutEnCampo() {
     const rut = document.getElementById('rut_cliente').value.trim();
+    if (rutVerificado || rutBuscado !== '') {
+        rutVerificacionPendiente = true;
+    }
+    rutVerificado = false;
+    versionBusquedaRut += 1;
+    if (controladorBusqueda) {
+        controladorBusqueda.abort();
+        controladorBusqueda = null;
+    }
     limpiarClienteSeleccionado();
     if (!rut) {
-        actualizarFeedbackRut('');
+        actualizarFeedbackRut(
+            rutVerificacionPendiente ? 'RUT modificado. Vuelva a verificarlo antes de guardar.' : '',
+            rutVerificacionPendiente ? 'error' : ''
+        );
         document.getElementById('formulario_nuevo_cliente').hidden = true;
-        if (controladorBusqueda) {
-            controladorBusqueda.abort();
-        }
         return;
     }
 
     const valido = validarRut(rut);
     actualizarFeedbackRut(
-        valido ? 'Formato y dígito verificador correctos.' : 'Formato o dígito verificador inválido.',
-        valido ? 'success' : 'error'
+        rutVerificacionPendiente
+            ? 'RUT modificado. Vuelva a verificarlo antes de guardar.'
+            : (valido ? 'Formato y dígito verificador correctos.' : 'Formato o dígito verificador inválido.'),
+        rutVerificacionPendiente ? 'error' : (valido ? 'success' : 'error')
     );
     document.getElementById('formulario_nuevo_cliente').hidden = true;
-    if (controladorBusqueda) {
-        controladorBusqueda.abort();
-    }
 }
 
 function buscarClienteSiValido() {
@@ -105,7 +209,9 @@ function buscarClienteSiValido() {
 function validarYBuscarCliente() {
     const rut = document.getElementById('rut_cliente').value.trim();
     if (!rut || !validarRut(rut)) {
+        rutVerificado = false;
         limpiarClienteSeleccionado();
+        document.getElementById('formulario_nuevo_cliente').hidden = true;
         actualizarFeedbackRut('Ingrese un RUT válido, incluido su dígito verificador.', 'error');
         return;
     }
@@ -116,7 +222,11 @@ async function buscarCliente(rut) {
     if (controladorBusqueda) {
         controladorBusqueda.abort();
     }
+    rutVerificado = false;
+    rutVerificacionPendiente = false;
+    limpiarClienteSeleccionado();
     controladorBusqueda = new AbortController();
+    const versionActual = ++versionBusquedaRut;
     const rutNormalizado = normalizarRut(rut);
     actualizarFeedbackRut('Buscando cliente…');
 
@@ -126,27 +236,42 @@ async function buscarCliente(rut) {
             headers: { Accept: 'application/json' }
         });
         const data = await respuesta.json();
-        if (document.getElementById('rut_cliente').value.trim() !== rut) {
+        if (
+            versionActual !== versionBusquedaRut ||
+            document.getElementById('rut_cliente').value.trim() !== rut
+        ) {
             return;
         }
 
         if (respuesta.ok && data.status === 'success') {
-            document.getElementById('nombre_cliente').value =
-                `${data.cliente.nombre} ${data.cliente.apellidos}`.trim();
+            const campoNombre = document.getElementById('nombre_cliente');
+            campoNombre.value = `${data.cliente.nombre} ${data.cliente.apellidos}`.trim();
+            campoNombre.readOnly = true;
+            campoNombre.placeholder = 'Cliente verificado';
             document.getElementById('id_cliente').value = data.cliente.id_cliente;
             rutBuscado = rutNormalizado;
+            rutVerificado = true;
             document.getElementById('formulario_nuevo_cliente').hidden = true;
             actualizarFeedbackRut('RUT válido y cliente encontrado.', 'success');
+            actualizarEstadoControlesProductos();
         } else if (data.status === 'not_found') {
+            const campoNombre = document.getElementById('nombre_cliente');
+            campoNombre.value = '';
+            campoNombre.readOnly = false;
+            campoNombre.placeholder = 'Ingrese el nombre del cliente';
+            rutBuscado = rutNormalizado;
+            rutVerificado = true;
             document.getElementById('formulario_nuevo_cliente').hidden = false;
             actualizarFeedbackRut('RUT válido; puede registrar un cliente nuevo.', 'success');
+            actualizarEstadoControlesProductos();
         } else {
             limpiarClienteSeleccionado();
             document.getElementById('formulario_nuevo_cliente').hidden = true;
             actualizarFeedbackRut(data.message || 'No fue posible verificar el cliente.', 'error');
         }
+        actualizarEstadoBotonGuardar();
     } catch (error) {
-        if (error.name !== 'AbortError') {
+        if (error.name !== 'AbortError' && versionActual === versionBusquedaRut) {
             limpiarClienteSeleccionado();
             document.getElementById('formulario_nuevo_cliente').hidden = true;
             actualizarFeedbackRut('No fue posible consultar el cliente. Intente nuevamente.', 'error');
@@ -157,15 +282,16 @@ async function buscarCliente(rut) {
 async function crearCliente() {
     const rut = document.getElementById('rut_cliente').value.trim();
     const campos = {
-        nombre: document.getElementById('nuevo_nombre').value.trim(),
+        nombre: document.getElementById('nombre_cliente').value.trim(),
         apellidos: document.getElementById('nuevo_apellidos').value.trim(),
         correo: document.getElementById('nuevo_correo').value.trim(),
         telefono: document.getElementById('nuevo_telefono').value.trim()
     };
     const boton = document.getElementById('crear_cliente');
 
-    if (!validarRut(rut)) {
-        actualizarFeedbackRut('Ingrese un RUT válido antes de crear el cliente.', 'error');
+    if (!rutVerificado || !validarRut(rut) || rutBuscado !== normalizarRut(rut) ||
+        document.getElementById('formulario_nuevo_cliente').hidden) {
+        actualizarFeedbackRut('Verifique un RUT válido antes de crear el cliente.', 'error');
         return;
     }
     if (Object.values(campos).some((valor) => !valor)) {
@@ -192,12 +318,17 @@ async function crearCliente() {
         }
 
         document.getElementById('id_cliente').value = data.cliente.id_cliente;
-        document.getElementById('nombre_cliente').value =
-            `${data.cliente.nombre} ${data.cliente.apellidos}`.trim();
+        const campoNombre = document.getElementById('nombre_cliente');
+        campoNombre.value = `${data.cliente.nombre} ${data.cliente.apellidos}`.trim();
+        campoNombre.readOnly = true;
+        campoNombre.placeholder = 'Cliente verificado';
         rutBuscado = normalizarRut(rut);
+        rutVerificado = true;
+        rutVerificacionPendiente = false;
         document.getElementById('formulario_nuevo_cliente').hidden = true;
         actualizarFeedbackRut('Cliente creado y asociado correctamente.', 'success');
         mostrarToast('Cliente creado correctamente. Puede continuar con la venta.', 'success');
+        actualizarEstadoBotonGuardar();
     } catch (error) {
         mostrarToast(error.message || 'Error de conexión al crear el cliente.', 'error');
     } finally {
@@ -224,36 +355,56 @@ async function cargarProductos() {
                 `${producto.nombre} - $${formatoMoneda.format(Number(producto.precio))} (Stock: ${producto.stock})`,
                 producto.id_producto
             );
+            opcion.dataset.stock = String(producto.stock);
             select.add(opcion);
         });
         actualizarLimiteCantidad();
+        actualizarEstadoBotonGuardar();
     } catch (error) {
         mostrarToast('No fue posible cargar los productos. Recargue la página e intente nuevamente.', 'error');
     }
 }
 
 function actualizarLimiteCantidad() {
-    const idProducto = document.getElementById('select_producto').value;
-    const producto = listaProductos.find((item) => String(item.id_producto) === idProducto);
+    const select = document.getElementById('select_producto');
+    const opcion = select.options[select.selectedIndex];
     const campoCantidad = document.getElementById('cantidad_producto');
-    campoCantidad.max = producto ? String(producto.stock) : '';
-    if (producto && Number(campoCantidad.value) > Number(producto.stock)) {
-        campoCantidad.value = String(producto.stock);
+    const stock = opcion && opcion.dataset.stock !== undefined
+        ? Number(opcion.dataset.stock)
+        : NaN;
+    campoCantidad.max = Number.isSafeInteger(stock) ? String(stock) : '';
+    if (Number.isSafeInteger(stock) && Number(campoCantidad.value) > stock) {
+        campoCantidad.value = String(stock);
     }
 }
 
 function agregarProducto() {
-    const idProducto = document.getElementById('select_producto').value;
+    if (!clientePuedeAgregarProductos()) {
+        actualizarFeedbackRut(
+            'Verifique el RUT y complete el nombre del cliente antes de agregar productos.',
+            'error'
+        );
+        document.getElementById('rut_cliente').focus();
+        return;
+    }
+
+    const select = document.getElementById('select_producto');
+    const idProducto = select.value;
+    const opcion = select.options[select.selectedIndex];
     const campoCantidad = document.getElementById('cantidad_producto');
     const cantidad = Number(campoCantidad.value);
     const producto = listaProductos.find((item) => String(item.id_producto) === idProducto);
+    const stock = opcion && opcion.dataset.stock !== undefined
+        ? Number(opcion.dataset.stock)
+        : NaN;
 
-    if (!producto || !Number.isSafeInteger(cantidad) || cantidad <= 0) {
+    if (!producto || !Number.isSafeInteger(cantidad) || cantidad <= 0 ||
+        !Number.isSafeInteger(stock) || stock <= 0) {
         mostrarToast('Seleccione un producto y una cantidad entera mayor que cero.', 'error');
         return;
     }
-    if (cantidad > Number(producto.stock)) {
-        mostrarToast(`Stock insuficiente. Disponible: ${producto.stock}.`, 'error');
+    if (cantidad > stock) {
+        mostrarToast(`Stock insuficiente. Disponible: ${stock}.`, 'error');
         return;
     }
 
@@ -265,17 +416,18 @@ function agregarProducto() {
 
     const existente = detalleVenta.find((item) => String(item.id_producto) === String(idProducto));
     if (existente) {
-        if (existente.cantidad + cantidad > Number(producto.stock)) {
-            mostrarToast(`La cantidad total supera el stock disponible (${producto.stock}).`, 'error');
+        if (existente.cantidad + cantidad > stock) {
+            mostrarToast(`La cantidad total supera el stock disponible (${stock}).`, 'error');
             return;
         }
         existente.cantidad += cantidad;
+        existente.stock = stock;
     } else {
         detalleVenta.push({
             id_producto: producto.id_producto,
             nombre: producto.nombre,
             precio_unitario: precio,
-            stock: Number(producto.stock),
+            stock,
             cantidad
         });
     }
@@ -296,6 +448,7 @@ function renderizarDetalle() {
         fila.appendChild(celda);
         tbody.appendChild(fila);
         document.getElementById('total_general').textContent = '0';
+        actualizarEstadoBotonGuardar();
         return;
     }
 
@@ -316,6 +469,7 @@ function renderizarDetalle() {
         campoCantidad.value = String(item.cantidad);
         campoCantidad.className = 'quantity-input';
         campoCantidad.dataset.index = String(index);
+        campoCantidad.dataset.stock = String(item.stock);
         campoCantidad.setAttribute('aria-label', `Cantidad de ${item.nombre}`);
         celdaCantidad.appendChild(campoCantidad);
 
@@ -339,6 +493,7 @@ function renderizarDetalle() {
     });
 
     document.getElementById('total_general').textContent = formatoMoneda.format(total);
+    actualizarEstadoBotonGuardar();
 }
 
 function actualizarCantidad(evento) {
@@ -349,7 +504,15 @@ function actualizarCantidad(evento) {
     const indice = Number(campo.dataset.index);
     const item = detalleVenta[indice];
     const cantidad = Number(campo.value);
-    if (!item || !Number.isSafeInteger(cantidad) || cantidad <= 0 || cantidad > item.stock) {
+    const stock = Number(campo.dataset.stock);
+    if (
+        !item ||
+        !Number.isSafeInteger(cantidad) ||
+        cantidad <= 0 ||
+        !Number.isSafeInteger(stock) ||
+        cantidad > stock ||
+        cantidad > item.stock
+    ) {
         mostrarToast(`Ingrese una cantidad entre 1 y ${item ? item.stock : 0}.`, 'error');
         renderizarDetalle();
         return;
@@ -357,6 +520,48 @@ function actualizarCantidad(evento) {
 
     item.cantidad = cantidad;
     renderizarDetalle();
+}
+
+function actualizarDetalleEnEdicion(evento) {
+    const campo = evento.target.closest('.quantity-input');
+    if (!campo) {
+        return;
+    }
+
+    let total = 0;
+    let cantidadesValidas = true;
+    const camposCantidad = Array.from(document.querySelectorAll('#tabla_detalle .quantity-input'));
+    camposCantidad.forEach((campoCantidad, indice) => {
+        const item = detalleVenta[indice];
+        const cantidad = Number(campoCantidad.value);
+        const stock = Number(campoCantidad.dataset.stock);
+        const cantidadValida = item &&
+            Number.isSafeInteger(cantidad) &&
+            cantidad > 0 &&
+            Number.isSafeInteger(stock) &&
+            cantidad <= stock &&
+            cantidad <= item.stock;
+
+        if (!cantidadValida) {
+            campoCantidad.setCustomValidity(`Ingrese una cantidad entre 1 y ${item ? item.stock : 0}.`);
+            campoCantidad.setAttribute('aria-invalid', 'true');
+            cantidadesValidas = false;
+            campoCantidad.closest('tr').cells[3].textContent = '-';
+            return;
+        }
+
+        campoCantidad.setCustomValidity('');
+        campoCantidad.removeAttribute('aria-invalid');
+        item.cantidad = cantidad;
+        const subtotal = cantidad * item.precio_unitario;
+        total += subtotal;
+        campoCantidad.closest('tr').cells[3].textContent = `$${formatoMoneda.format(subtotal)}`;
+    });
+
+    document.getElementById('total_general').textContent = cantidadesValidas
+        ? formatoMoneda.format(total)
+        : '-';
+    actualizarEstadoBotonGuardar();
 }
 
 function manejarAccionDetalle(evento) {
@@ -368,13 +573,83 @@ function manejarAccionDetalle(evento) {
     renderizarDetalle();
 }
 
+function clientePuedeAgregarProductos() {
+    const rut = document.getElementById('rut_cliente').value.trim();
+    const nombre = document.getElementById('nombre_cliente').value.trim();
+    const clienteExistente = document.getElementById('id_cliente').value;
+    const formularioNuevoVisible = !document.getElementById('formulario_nuevo_cliente').hidden;
+
+    return Boolean(
+        rutVerificado &&
+        validarRut(rut) &&
+        rutBuscado === normalizarRut(rut) &&
+        nombre &&
+        (clienteExistente || formularioNuevoVisible)
+    );
+}
+
+function actualizarEstadoControlesProductos() {
+    const puedeAgregarProductos = clientePuedeAgregarProductos();
+    [
+        document.getElementById('select_producto'),
+        document.getElementById('cantidad_producto'),
+        document.getElementById('agregar_producto')
+    ].forEach((control) => {
+        control.disabled = !puedeAgregarProductos;
+        if (puedeAgregarProductos) {
+            control.removeAttribute('disabled');
+        } else {
+            control.setAttribute('disabled', '');
+        }
+    });
+    return puedeAgregarProductos;
+}
+
+function actualizarEstadoBotonGuardar() {
+    const rut = document.getElementById('rut_cliente').value.trim();
+    actualizarEstadoControlesProductos();
+
+    const clienteVerificado = Boolean(
+        rutVerificado &&
+        document.getElementById('id_cliente').value &&
+        validarRut(rut) &&
+        rutBuscado === normalizarRut(rut)
+    );
+    const camposCantidad = Array.from(document.querySelectorAll('#tabla_detalle .quantity-input'));
+    const detalleValido = detalleVenta.length > 0 &&
+        camposCantidad.length === detalleVenta.length &&
+        detalleVenta.every((item) =>
+        Number.isSafeInteger(item.cantidad) &&
+        item.cantidad > 0 &&
+        Number.isSafeInteger(item.stock) &&
+        item.cantidad <= item.stock &&
+        Number.isFinite(item.precio_unitario) &&
+        item.precio_unitario > 0
+    ) &&
+        camposCantidad.every((campo, indice) => {
+            const cantidad = Number(campo.value);
+            const stock = Number(campo.dataset.stock);
+            return Number.isSafeInteger(cantidad) &&
+                cantidad > 0 &&
+                Number.isSafeInteger(stock) &&
+                cantidad <= stock &&
+                cantidad <= detalleVenta[indice].stock;
+        });
+
+    document.getElementById('finalizar_venta').disabled = !(
+        clienteVerificado &&
+        document.getElementById('id_medio_pago').value &&
+        detalleValido
+    );
+}
+
 async function finalizarVenta() {
     const rut = document.getElementById('rut_cliente').value.trim();
     const idCliente = document.getElementById('id_cliente').value;
     const idMedioPago = document.getElementById('id_medio_pago').value;
     const botonGuardar = document.getElementById('finalizar_venta');
 
-    if (!validarRut(rut) || !idCliente || rutBuscado !== normalizarRut(rut)) {
+    if (!rutVerificado || !validarRut(rut) || !idCliente || rutBuscado !== normalizarRut(rut)) {
         mostrarToast('Debe validar un RUT correcto y seleccionar el cliente correspondiente.', 'error');
         return;
     }
@@ -382,11 +657,21 @@ async function finalizarVenta() {
         mostrarToast('Seleccione un medio de pago.', 'error');
         return;
     }
-    if (detalleVenta.length === 0 || detalleVenta.some((item) =>
+    const camposCantidad = Array.from(document.querySelectorAll('#tabla_detalle .quantity-input'));
+    if (detalleVenta.length === 0 || camposCantidad.length !== detalleVenta.length || detalleVenta.some((item) =>
         !Number.isSafeInteger(item.cantidad) || item.cantidad <= 0 ||
+        !Number.isSafeInteger(item.stock) || item.cantidad > item.stock ||
         !Number.isFinite(item.precio_unitario) || item.precio_unitario <= 0
-    )) {
-        mostrarToast('Agregue al menos un producto con cantidad y precio válidos.', 'error');
+    ) || camposCantidad.some((campo, indice) => {
+        const cantidad = Number(campo.value);
+        const stock = Number(campo.dataset.stock);
+        return !Number.isSafeInteger(cantidad) ||
+            cantidad < 1 ||
+            !Number.isSafeInteger(stock) ||
+            cantidad > stock ||
+            cantidad > detalleVenta[indice].stock;
+    })) {
+        mostrarToast('Agregue productos con cantidad, stock y precio válidos.', 'error');
         return;
     }
 
@@ -417,6 +702,6 @@ async function finalizarVenta() {
         }, 700);
     } catch (error) {
         mostrarToast(error.message || 'Error de conexión al registrar la venta.', 'error');
-        botonGuardar.disabled = false;
+        actualizarEstadoBotonGuardar();
     }
 }

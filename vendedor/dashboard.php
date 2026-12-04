@@ -122,6 +122,12 @@ if ($pdo instanceof PDO) {
             <h4 class="dashboard-vendedor__card-title">Registrar nueva venta</h4>
             <p class="dashboard-vendedor__card-description">Ingresar una venta nueva al sistema.</p>
         </a>
+
+        <a href="<?php echo BASE_URL; ?>/vendedor/visualizacion_productos.php" class="card dashboard-vendedor__link-card">
+            <div class="dashboard-vendedor__icon">📦</div>
+            <h4 class="dashboard-vendedor__card-title">Visualización de Productos</h4>
+            <p class="dashboard-vendedor__card-description">Consultar productos, categorías y stock disponible.</p>
+        </a>
     </div>
 
     <section class="dashboard-vendedor__sales" aria-labelledby="ventas-recientes-title">
