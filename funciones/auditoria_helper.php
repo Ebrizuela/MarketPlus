@@ -1,44 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Registra un evento en la bitácora inmutable de auditoría.
- *
- * Ejemplos de integración (llamar después de confirmar cada operación):
- *
- * Ventas:
- * registrarEventoAuditoria($pdo, 'Ventas', 'creacion', 'Venta registrada', (string)$idVenta,
- *     null, ['carrito' => $carrito, 'medio_pago' => $medioPago, 'subtotal' => $subtotal,
- *            'impuestos' => $impuestos, 'total' => $total]);
- *
- * Devoluciones:
- * registrarEventoAuditoria($pdo, 'Devoluciones', 'creacion', 'Devolución registrada',
- *     (string)$idDevolucion, null,
- *     ['id_venta' => $idVenta, 'productos' => $productos, 'motivo' => $motivo]);
- *
- * Productos:
- * registrarEventoAuditoria($pdo, 'Productos', 'creacion', 'Producto creado',
- *     (string)$idProducto, null, $productoNuevo);
- * registrarEventoAuditoria($pdo, 'Productos', 'edicion', 'Producto actualizado',
- *     (string)$idProducto, $productoAnterior, $productoNuevo);
- * registrarEventoAuditoria($pdo, 'Productos', 'eliminacion', 'Producto eliminado',
- *     (string)$idProducto, $productoAnterior, null);
- *
- * Funcionarios/usuarios:
- * registrarEventoAuditoria($pdo, 'Funcionarios', 'creacion', 'Funcionario creado',
- *     (string)$idFuncionario, null, $datosFuncionario);
- * registrarEventoAuditoria($pdo, 'Funcionarios', 'cambio_rol', 'Rol actualizado',
- *     (string)$idFuncionario, ['id_rol' => $rolAnterior], ['id_rol' => $rolNuevo]);
- * registrarEventoAuditoria($pdo, 'Funcionarios', 'baja', 'Funcionario desactivado',
- *     (string)$idFuncionario, ['activo' => 1], ['activo' => 0]);
- *
- * Login/logout: establecer los valores de sesión después de autenticar y registrar
- * antes de destruir la sesión al salir.
- * registrarEventoAuditoria($pdo, 'Autenticacion', 'login', 'Inicio de sesión exitoso');
- * registrarEventoAuditoria($pdo, 'Autenticacion', 'logout', 'Cierre de sesión');
- *
- * No incluir contraseñas, hashes, tokens ni secretos dentro de los datos de auditoría.
- */
+/** Registra un evento y elimina valores sensibles de sus datos serializados. */
 function auditoriaLimitarTexto(string $texto, int $limite): string
 {
     if (function_exists('mb_substr')) {
@@ -91,7 +54,13 @@ function registrarEventoAuditoria(
     mixed $datos_previos = null,
     mixed $datos_nuevos = null
 ): int {
-    $idUsuario = $_SESSION['id_funcionario'] ?? $_SESSION['id_usuario'] ?? null;
+    $usuarioSesion = $_SESSION['usuario'] ?? [];
+    $usuarioSesion = is_array($usuarioSesion) ? $usuarioSesion : [];
+    $idUsuario = $_SESSION['id_funcionario']
+        ?? $_SESSION['id_usuario']
+        ?? $usuarioSesion['id_funcionario']
+        ?? $usuarioSesion['id']
+        ?? null;
     if (!is_numeric($idUsuario) || (int)$idUsuario < 1) {
         $idUsuario = null;
     } else {
@@ -100,7 +69,7 @@ function registrarEventoAuditoria(
 
     $nombreUsuario = $_SESSION['nombre_usuario']
         ?? $_SESSION['nombre']
-        ?? $_SESSION['usuario']
+        ?? $usuarioSesion['nombre']
         ?? 'Sin identificar';
     $nombreUsuario = is_string($nombreUsuario) && $nombreUsuario !== ''
         ? auditoriaLimitarTexto($nombreUsuario, 150)

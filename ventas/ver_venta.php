@@ -88,7 +88,14 @@ try {
 $rutCliente = is_string($venta['rut'] ?? null) && validarRut($venta['rut'])
     ? $venta['rut']
     : 'No disponible (RUT inválido)';
-$fechaHora = DateTime::createFromFormat('!Y-m-d H:i:s', (string) $venta['fecha_hora']);
+$fechaHora = DateTime::createFromFormat(
+    '!Y-m-d H:i:s',
+    (string) $venta['fecha_hora'],
+    new DateTimeZone('UTC')
+);
+if ($fechaHora !== false) {
+    $fechaHora->setTimezone(new DateTimeZone('America/Santiago'));
+}
 $fechaHoraMostrar = $fechaHora ? $fechaHora->format('d/m/Y H:i:s') : (string) $venta['fecha_hora'];
 ?>
 
@@ -103,74 +110,200 @@ $fechaHoraMostrar = $fechaHora ? $fechaHora->format('d/m/Y H:i:s') : (string) $v
 <body>
 
 <div class="boleta-container">
-    <div class="boleta-card">
-        <div class="stamp-paid">Pagado</div>
+    <main class="boleta-card">
+        <header class="boleta-header">
+            <div class="brand-copy">
+                <h1 class="brand-title">MarketPlus <span>· Comprobante de Venta Electrónico</span></h1>
+                <p class="brand-note">Comprobante de compra</p>
+            </div>
+            <div class="header-meta">
+                <div class="folio-badge">
+                    <span class="label">Folio de venta</span>
+                    <span class="number">#<?= escapar(str_pad((string) $venta['id_ventas'], 6, '0', STR_PAD_LEFT)) ?></span>
+                </div>
+                <span class="stamp-paid"><span class="status-indicator" aria-hidden="true"></span>PAGADO</span>
+            </div>
+        </header>
 
-        <div class="header-brand">
-            <div>
-                <h1 class="brand-title">MarketPlus</h1>
-                <p class="brand-sub">Comprobante de Venta Electrónico</p>
+        <div class="boleta-content">
+            <section class="info-section" aria-label="Información de la venta y del cliente">
+                <div class="info-block">
+                    <h2 class="info-block-title">Datos de la operación</h2>
+                    <div class="info-row">
+                        <span class="info-label">Fecha y hora</span>
+                        <span class="info-value"><?= escapar($fechaHoraMostrar) ?></span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Medio de pago</span>
+                        <span class="info-value"><?= escapar((string) ($venta['nombre_medio'] ?? 'No disponible')) ?></span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Vendedor</span>
+                        <span class="info-value"><?= escapar((string) $venta['vendedor']) ?></span>
+                    </div>
+                </div>
+                <div class="info-block">
+                    <h2 class="info-block-title">Datos del cliente</h2>
+                    <div class="info-row">
+                        <span class="info-label">RUT</span>
+                        <span class="info-value"><?= escapar($rutCliente) ?></span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Cliente</span>
+                        <span class="info-value"><?= escapar(trim(($venta['cliente_nombre'] ?? '') . ' ' . ($venta['cliente_apellidos'] ?? '')) ?: 'No disponible') ?></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="receipt-section" aria-labelledby="productos-title">
+                <h2 class="section-title" id="productos-title">Detalle de productos</h2>
+                <div class="table-responsive">
+                    <table class="tabla-productos">
+                        <thead>
+                            <tr>
+                                <th scope="col">Producto</th>
+                                <th scope="col" class="text-center">Cant.</th>
+                                <th scope="col" class="text-right">Precio U.</th>
+                                <th scope="col" class="text-right">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if ($detalles === []): ?>
+                                <tr><td colspan="4" class="empty-state">Esta venta no tiene productos registrados.</td></tr>
+                            <?php else: ?>
+                                <?php foreach ($detalles as $item): ?>
+                                <tr>
+                                    <td><?= escapar((string) $item['producto_nombre']) ?></td>
+                                    <td class="text-center"><?= escapar((string) $item['cantidad']) ?></td>
+                                    <td class="text-right">$<?= number_format((float) $item['precio_unitario'], 0, ',', '.') ?></td>
+                                    <td class="text-right">$<?= number_format((float) $item['subtotal'], 0, ',', '.') ?></td>
+                                </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="summary-container">
+                <div class="summary-box">
+                    <span class="label">Total Pagado</span>
+                    <span class="amount">$<?= number_format((float) $venta['total_venta'], 0, ',', '.') ?> CLP</span>
+                </div>
             </div>
-            <div class="folio-badge">
-                <span class="label">Folio Venta</span>
-                <span class="number">#<?= escapar(str_pad((string) $venta['id_ventas'], 6, '0', STR_PAD_LEFT)) ?></span>
-            </div>
+
+            <footer class="footer-note">
+                <p>¡Gracias por su compra en MarketPlus!</p>
+            </footer>
         </div>
+    </main>
 
-        <div class="info-section">
-            <div class="info-block">
-                <div><strong>Fecha:</strong> <?= escapar($fechaHoraMostrar) ?></div>
-                <div><strong>Pago:</strong> <?= escapar((string) ($venta['nombre_medio'] ?? 'No disponible')) ?></div>
-                <div><strong>Vendedor:</strong> <?= escapar((string) $venta['vendedor']) ?></div>
-            </div>
-            <div class="info-block">
-                <div><strong>RUT:</strong> <?= escapar($rutCliente) ?></div>
-                <div><strong>Cliente:</strong> <?= escapar(trim(($venta['cliente_nombre'] ?? '') . ' ' . ($venta['cliente_apellidos'] ?? '')) ?: 'No disponible') ?></div>
-            </div>
-        </div>
-
-        <table class="tabla-productos">
-            <thead>
-                <tr>
-                    <th>Producto</th>
-                    <th class="text-center">Cant.</th>
-                    <th class="text-right">Precio U.</th>
-                    <th class="text-right">Subtotal</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if ($detalles === []): ?>
-                    <tr><td colspan="4">Esta venta no tiene productos registrados.</td></tr>
-                <?php else: ?>
-                    <?php foreach ($detalles as $item): ?>
-                    <tr>
-                        <td><?= escapar((string) $item['producto_nombre']) ?></td>
-                        <td class="text-center"><?= escapar((string) $item['cantidad']) ?></td>
-                        <td class="text-right">$<?= number_format((float) $item['precio_unitario'], 0, ',', '.') ?></td>
-                        <td class="text-right">$<?= number_format((float) $item['subtotal'], 0, ',', '.') ?></td>
-                    </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
-
-        <div class="summary-container">
-            <div class="summary-box">
-                <span class="label">Total Pagado</span>
-                <span class="amount">$<?= number_format((float) $venta['total_venta'], 0, ',', '.') ?> CLP</span>
-            </div>
-        </div>
-
-        <div class="footer-note">
-            <p>¡Gracias por su compra en MarketPlus!</p>
-        </div>
-    </div>
-
-    <div class="actions">
+    <nav class="actions" aria-label="Acciones del comprobante">
         <a href="registrar_venta.php" class="btn btn-back">← Nueva Venta</a>
-        <button type="button" onclick="window.print()" class="btn btn-print">Imprimir / Guardar PDF</button>
-    </div>
+        <button
+            type="button"
+            id="descargar-pdf"
+            class="btn btn-print"
+            data-folio="<?= escapar(str_pad((string) $venta['id_ventas'], 6, '0', STR_PAD_LEFT)) ?>"
+        >Descargar PDF</button>
+    </nav>
+    <p class="download-status" id="pdf-status" role="status" aria-live="polite"></p>
 </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+    const botonDescargarPDF = document.getElementById('descargar-pdf');
+    const estadoDescargaPDF = document.getElementById('pdf-status');
+
+    botonDescargarPDF.addEventListener('click', async () => {
+        if (typeof window.html2pdf !== 'function') {
+            estadoDescargaPDF.dataset.state = 'error';
+            estadoDescargaPDF.textContent = 'No se pudo cargar el generador de PDF. Recargue la página e intente nuevamente.';
+            return;
+        }
+
+        botonDescargarPDF.disabled = true;
+        botonDescargarPDF.setAttribute('aria-busy', 'true');
+        estadoDescargaPDF.dataset.state = '';
+        estadoDescargaPDF.textContent = 'Generando el PDF...';
+
+        const folio = botonDescargarPDF.dataset.folio.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const comprobante = document.querySelector('.boleta-card');
+        const dimensionesComprobante = comprobante.getBoundingClientRect();
+        const anchoComprobante = Math.max(1, dimensionesComprobante.width);
+        const altoComprobante = Math.max(dimensionesComprobante.height, comprobante.scrollHeight, 1);
+        const altoVentanaCaptura = Math.max(
+            window.innerHeight,
+            document.documentElement.scrollHeight,
+            altoComprobante
+        );
+        const anchoPaginaMM = 210;
+        const margenPaginaMM = 10;
+        const anchoContenidoMM = anchoPaginaMM - margenPaginaMM * 2;
+        const altoPaginaMM = Math.max(
+            297,
+            Math.ceil((altoComprobante / anchoComprobante) * anchoContenidoMM + margenPaginaMM * 2)
+        );
+        const opcionesPDF = {
+            margin: margenPaginaMM,
+            filename: `Boleta_MarketPlus_${folio}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+                scale: 2,
+                logging: false,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                height: altoComprobante,
+                windowHeight: altoVentanaCaptura,
+                scrollY: 0,
+                onclone: (documentoClonado) => {
+                    const comprobanteClonado = documentoClonado.querySelector('.boleta-card');
+                    const contenedorTabla = comprobanteClonado.querySelector('.table-responsive');
+                    const tabla = contenedorTabla.querySelector('.tabla-productos');
+                    const cuerpoTabla = tabla.querySelector('tbody');
+
+                    comprobanteClonado.style.height = 'auto';
+                    comprobanteClonado.style.maxHeight = 'none';
+                    comprobanteClonado.style.overflow = 'visible';
+                    comprobanteClonado.style.margin = '0';
+                    contenedorTabla.style.overflow = 'visible';
+                    contenedorTabla.style.height = 'auto';
+                    contenedorTabla.style.maxHeight = 'none';
+                    tabla.style.width = '100%';
+                    tabla.style.minWidth = '0';
+                    cuerpoTabla.style.display = 'table-row-group';
+                    cuerpoTabla.querySelectorAll('tr').forEach((fila) => {
+                        fila.style.display = 'table-row';
+                        fila.style.visibility = 'visible';
+                        fila.style.breakInside = 'avoid';
+                        fila.style.pageBreakInside = 'avoid';
+                    });
+                }
+            },
+            jsPDF: {
+                unit: 'mm',
+                format: [anchoPaginaMM, altoPaginaMM],
+                orientation: 'portrait'
+            }
+        };
+
+        try {
+            await window.html2pdf()
+                .set(opcionesPDF)
+                .from(comprobante)
+                .save();
+            estadoDescargaPDF.dataset.state = 'success';
+            estadoDescargaPDF.textContent = 'PDF descargado correctamente.';
+        } catch (error) {
+            console.error('Error al generar el PDF de la boleta:', error);
+            estadoDescargaPDF.dataset.state = 'error';
+            estadoDescargaPDF.textContent = 'No se pudo generar el PDF. Intente nuevamente.';
+        } finally {
+            botonDescargarPDF.disabled = false;
+            botonDescargarPDF.removeAttribute('aria-busy');
+        }
+    });
+</script>
 
 </body>
 </html>

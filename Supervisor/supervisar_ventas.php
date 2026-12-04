@@ -1,5 +1,7 @@
 <?php
 
+date_default_timezone_set('America/Santiago');
+
 require_once __DIR__ . '/../funciones/conexion.php';
 
 $pdo = conectar();
@@ -25,11 +27,18 @@ $productos = $pdo->query("
     ORDER BY nombre ASC
 ")->fetchAll(PDO::FETCH_ASSOC);
 
-$f_vendedor = $_GET['vendedor'] ?? '';
-$f_cliente  = $_GET['cliente'] ?? '';
-$f_producto = $_GET['producto'] ?? '';
-$f_desde    = $_GET['fecha_desde'] ?? '';
-$f_hasta    = $_GET['fecha_hasta'] ?? '';
+$f_vendedor = is_scalar($_GET['vendedor'] ?? null) ? (string) $_GET['vendedor'] : '';
+$f_cliente = is_scalar($_GET['cliente'] ?? null) ? (string) $_GET['cliente'] : '';
+$f_producto = is_scalar($_GET['producto'] ?? null) ? (string) $_GET['producto'] : '';
+$f_desde = is_scalar($_GET['fecha_desde'] ?? null) ? (string) $_GET['fecha_desde'] : '';
+$f_hasta = is_scalar($_GET['fecha_hasta'] ?? null) ? (string) $_GET['fecha_hasta'] : '';
+$filtros = [
+    'vendedor' => $f_vendedor,
+    'cliente' => $f_cliente,
+    'producto' => $f_producto,
+    'fecha_desde' => $f_desde,
+    'fecha_hasta' => $f_hasta,
+];
 
 $sql = "SELECT
             v.id_ventas,
@@ -127,7 +136,7 @@ $stmt->execute($params);
                     <i class="fa-solid fa-arrow-left me-2" aria-hidden="true"></i>Volver al dashboard
                 </a>
                 <a
-                    href="exportar_ventas.php?<?= htmlspecialchars(http_build_query($_GET), ENT_QUOTES, 'UTF-8') ?>"
+                    href="exportar_ventas.php?<?= htmlspecialchars(http_build_query($filtros), ENT_QUOTES, 'UTF-8') ?>"
                     class="btn btn-export-excel rounded-pill">
                     <i class="fa-solid fa-file-excel me-2" aria-hidden="true"></i>Exportar a Excel
                 </a>
@@ -143,7 +152,7 @@ $stmt->execute($params);
         <section class="kpi-grid mb-4" aria-label="Resumen de ventas">
             <article class="card-moderna kpi-card kpi-total">
                 <div class="kpi-copy">
-                    <span id="etiqueta-monto-total" class="kpi-label">Monto Total</span>
+                    <span class="kpi-label">Monto Total</span>
                     <h2>$<?= number_format($suma_monto_total, 0, ',', '.') ?></h2>
                     <span class="kpi-caption">Ingresos registrados</span>
                 </div>
@@ -152,7 +161,7 @@ $stmt->execute($params);
                 </div>
             </article>
 
-            <article class="card-moderna kpi-card kpi-transacciones">
+            <article class="card-moderna kpi-card">
                 <div class="kpi-copy">
                     <span class="kpi-label">Transacciones</span>
                     <h2><?= $total_registros ?></h2>
@@ -175,7 +184,7 @@ $stmt->execute($params);
                 </div>
             </div>
             <div class="filters-content">
-                <form id="form-filtros" method="GET" action="supervisar_ventas.php">
+                <form method="GET" action="supervisar_ventas.php">
                     <div class="row g-3 filter-fields">
                         <div class="col-12 col-md-6 col-xl">
                             <label for="filtro-vendedor" class="form-label">Vendedor</label>

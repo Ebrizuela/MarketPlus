@@ -48,140 +48,171 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title>Módulo de Ventas</title>
-    <link rel="stylesheet" href="../css/ventas.css">
+    <link rel="stylesheet" href="../css/ventas.css?v=<?= (int) filemtime(__DIR__ . '/../css/ventas.css') ?>">
 </head>
 <body>
 
-<div class="container">
-    <h2 class="page-title">Módulo de Ventas - Registrar Transacción</h2>
-    <?php if ($rolSesion === 'administrador'): ?>
-        <p><a class="btn btn-admin-home" href="/administrador/index.php">Volver al panel de administración</a></p>
-    <?php endif; ?>
-    <?php if ($errorCarga !== ''): ?>
-        <p class="page-error" role="alert"><?= htmlspecialchars($errorCarga, ENT_QUOTES, 'UTF-8') ?></p>
-    <?php endif; ?>
+<div class="mp-page">
+    <main class="mp-card-shell">
+        <header class="mp-topbar">
+            <div class="mp-brand">
+                <span class="mp-brand-mark" aria-hidden="true">M</span>
+                <span class="mp-brand-copy">
+                    <strong>MarketPlus</strong>
+                    <small>Módulo de ventas</small>
+                </span>
+            </div>
 
-    <!-- 1. Datos del Cliente -->
-    <div class="card">
-        <div class="card-header">
-            <span class="step-badge">1</span> Datos del Cliente
-        </div>
-        <div class="card-body">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="rut_cliente">RUT del Cliente</label>
-                    <div class="input-inline">
-                        <input type="text" id="rut_cliente" class="form-control" placeholder="12345678-K" autocomplete="off" aria-describedby="rut-feedback">
-                        <button class="btn btn-secondary" id="verificar_cliente" type="button">Verificar</button>
-                    </div>
-                    <div id="rut-feedback" class="feedback-text" role="status" aria-live="polite"></div>
-                </div>
-                <div class="form-group">
-                    <label for="nombre_cliente">Nombre Cliente</label>
-                    <input type="text" id="nombre_cliente" class="form-control" readonly placeholder="Búsqueda por RUT...">
-                    <input type="hidden" id="id_cliente">
-                </div>
-            </div>
-            <div id="formulario_nuevo_cliente" class="new-customer-form" hidden>
-                <p>No encontramos un cliente con este RUT. Ingrese sus datos para crearlo.</p>
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label for="nuevo_nombre">Nombre</label>
-                        <input type="text" id="nuevo_nombre" class="form-control" maxlength="45" autocomplete="given-name">
-                    </div>
-                    <div class="form-group">
-                        <label for="nuevo_apellidos">Apellidos</label>
-                        <input type="text" id="nuevo_apellidos" class="form-control" maxlength="45" autocomplete="family-name">
-                    </div>
-                    <div class="form-group">
-                        <label for="nuevo_correo">Correo</label>
-                        <input type="email" id="nuevo_correo" class="form-control" maxlength="45" autocomplete="email">
-                    </div>
-                    <div class="form-group">
-                        <label for="nuevo_telefono">Teléfono</label>
-                        <input type="tel" id="nuevo_telefono" class="form-control" maxlength="45" autocomplete="tel">
-                    </div>
-                    <div class="form-group">
-                        <button class="btn btn-secondary" id="crear_cliente" type="button">Crear cliente</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+            <?php if ($rolSesion === 'administrador'): ?>
+                <a class="btn-admin-home mp-back-link" href="/administrador/index.php">Volver al panel</a>
+            <?php elseif ($rolSesion === 'vendedor'): ?>
+                <a class="btn-admin-home mp-back-link" href="/vendedor/dashboard.php">Volver al panel</a>
+            <?php else: ?>
+                <span class="mp-topbar-spacer" aria-hidden="true"></span>
+            <?php endif; ?>
+        </header>
 
-    <!-- 2. Agregar Productos -->
-    <div class="card">
-        <div class="card-header">
-            <span class="step-badge">2</span> Agregar Productos
-        </div>
-        <div class="card-body">
-            <div class="form-grid">
-                <div class="form-group product-selector">
-                    <label for="select_producto">Producto</label>
-                    <select id="select_producto" class="form-select"></select>
-                </div>
-                <div class="form-group">
-                    <label for="cantidad_producto">Cantidad</label>
-                    <input type="number" id="cantidad_producto" class="form-control" value="1" min="1" step="1">
-                </div>
-                <div class="form-group">
-                    <button class="btn btn-primary" id="agregar_producto" type="button">+ Agregar producto</button>
-                </div>
-            </div>
-        </div>
-    </div>
+        <div class="mp-content">
+            <h1 class="mp-page-title">Registrar una venta</h1>
+            <p class="mp-page-subtitle">Agrega un cliente y los productos para completar la transacción.</p>
 
-    <!-- 3. Detalle de la Venta -->
-    <div class="card">
-        <div class="card-header">
-            <span class="step-badge">3</span> Detalle de la Venta
-        </div>
-        <div class="card-body">
-            <table class="tabla-detalle">
-                <thead>
-                    <tr>
-                        <th>Producto</th>
-                        <th>Cantidad</th>
-                        <th>Precio U.</th>
-                        <th>Subtotal</th>
-                        <th style="text-align: center;">Acción</th>
-                    </tr>
-                </thead>
-                <tbody id="tabla_detalle">
-                    <tr>
-                        <td colspan="5" class="tabla-empty">No hay productos agregados a la venta.</td>
-                    </tr>
-                </tbody>
-            </table>
-            <div class="total-box">
-                Total General: $<span id="total_general">0</span>
-            </div>
-        </div>
-    </div>
+            <?php if ($errorCarga !== ''): ?>
+                <p class="page-error" role="alert"><?= htmlspecialchars($errorCarga, ENT_QUOTES, 'UTF-8') ?></p>
+            <?php endif; ?>
 
-    <!-- 4. Pago y Confirmación -->
-    <div class="card">
-        <div class="card-body">
-            <div class="checkout-grid">
-                <div class="form-group">
-                    <label for="id_medio_pago">Medio de Pago</label>
-                    <select id="id_medio_pago" class="form-select">
-                        <?php foreach ($mediosPago as $mp): ?>
-                            <option value="<?= $mp['id_medio_pago'] ?>"><?= htmlspecialchars($mp['nombre_medio']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <button class="btn btn-success" id="finalizar_venta" type="button" <?= $errorCarga !== '' || count($mediosPago) === 0 ? 'disabled' : '' ?>>Guardar y Registrar Venta</button>
+            <div class="mp-layout">
+                <aside class="mp-left-column">
+                    <section class="mp-panel mp-client-panel" aria-labelledby="cliente-title">
+                        <div class="mp-panel-heading">
+                            <span class="mp-panel-index">01</span>
+                            <div>
+                                <h2 id="cliente-title">Datos del cliente</h2>
+                                <p>Verifica el RUT para continuar.</p>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="rut_cliente">RUT del Cliente</label>
+                            <div class="input-inline">
+                                <input type="text" id="rut_cliente" class="form-control mp-input-line" placeholder="12.345.678-K" maxlength="12" autocomplete="off" aria-describedby="rut-feedback">
+                                <button class="btn btn-secondary mp-btn-soft" id="verificar_cliente" type="button">Verificar</button>
+                            </div>
+                            <div id="rut-feedback" class="feedback-text" role="status" aria-live="polite"></div>
+                        </div>
+
+                        <div class="form-group mp-name-group">
+                            <label for="nombre_cliente">Nombre Cliente</label>
+                            <input type="text" id="nombre_cliente" class="form-control mp-input-line" maxlength="45" readonly placeholder="Búsqueda por RUT..." autocomplete="given-name">
+                            <input type="hidden" id="id_cliente">
+                        </div>
+
+                        <div id="formulario_nuevo_cliente" class="new-customer-form" hidden>
+                            <p>No encontramos un cliente con este RUT. Ingrese sus datos para crearlo.</p>
+                            <div class="mp-new-customer-fields">
+                                <div class="form-group">
+                                    <label for="nuevo_apellidos">Apellidos</label>
+                                    <input type="text" id="nuevo_apellidos" class="form-control mp-input-line" maxlength="45" autocomplete="family-name">
+                                </div>
+                                <div class="form-group">
+                                    <label for="nuevo_correo">Correo</label>
+                                    <input type="email" id="nuevo_correo" class="form-control mp-input-line" maxlength="45" autocomplete="email">
+                                </div>
+                                <div class="form-group">
+                                    <label for="nuevo_telefono">Teléfono</label>
+                                    <input type="tel" id="nuevo_telefono" class="form-control mp-input-line" maxlength="45" autocomplete="tel">
+                                </div>
+                                <button class="btn btn-secondary mp-btn-soft" id="crear_cliente" type="button">Crear cliente</button>
+                            </div>
+                        </div>
+                    </section>
+                </aside>
+
+                <div class="mp-right-column">
+                    <section class="mp-panel mp-products-panel" aria-labelledby="productos-title">
+                        <div class="mp-panel-heading">
+                            <span class="mp-panel-index">02</span>
+                            <div>
+                                <h2 id="productos-title">Agregar productos</h2>
+                                <p>Selecciona productos y cantidades para la venta.</p>
+                            </div>
+                        </div>
+
+                        <div class="mp-product-controls">
+                            <div class="form-group">
+                                <label for="select_producto">Producto</label>
+                                <select id="select_producto" class="form-select mp-input-line" disabled></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="cantidad_producto">Cantidad</label>
+                                <input type="number" id="cantidad_producto" class="form-control mp-input-line" value="1" min="1" step="1" disabled>
+                            </div>
+                            <button class="btn btn-primary mp-btn-pill" id="agregar_producto" type="button" disabled>+ Agregar producto</button>
+                        </div>
+                    </section>
+
+                    <section class="mp-panel mp-detail-panel" aria-labelledby="detalle-title">
+                        <div class="mp-panel-heading">
+                            <span class="mp-panel-index">03</span>
+                            <div>
+                                <h2 id="detalle-title">Detalle de la venta</h2>
+                                <p>Revisa cantidades, precios y subtotales.</p>
+                            </div>
+                        </div>
+
+                        <div class="mp-table-wrap">
+                            <table class="tabla-detalle">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Cantidad</th>
+                                        <th>Precio U.</th>
+                                        <th>Subtotal</th>
+                                        <th style="text-align: center;">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabla_detalle">
+                                    <tr>
+                                        <td colspan="5" class="tabla-empty">No hay productos agregados a la venta.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="total-box">
+                            <span>Total General</span>
+                            <strong>$<span id="total_general">0</span></strong>
+                        </div>
+                    </section>
+
+                    <section class="mp-panel mp-checkout-panel" aria-labelledby="pago-title">
+                        <div class="mp-panel-heading">
+                            <span class="mp-panel-index">03</span>
+                            <div>
+                                <h2 id="pago-title">Pago y cierre</h2>
+                                <p>Elige el medio de pago y registra la venta.</p>
+                            </div>
+                        </div>
+                        <div class="mp-checkout-controls">
+                            <div class="form-group">
+                                <label for="id_medio_pago">Medio de Pago</label>
+                                <select id="id_medio_pago" class="form-select mp-input-line">
+                                    <?php foreach ($mediosPago as $mp): ?>
+                                        <option value="<?= $mp['id_medio_pago'] ?>"><?= htmlspecialchars($mp['nombre_medio']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <button class="btn btn-success mp-btn-pill" id="finalizar_venta" type="button" disabled>Guardar y Registrar Venta</button>
+                        </div>
+                    </section>
                 </div>
             </div>
         </div>
-    </div>
+    </main>
+
+    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 </div>
 
-<div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
-
 <!-- Carga del script JS externo -->
-<script src="../js/registrar_venta.js"></script>
+<script src="../js/registrar_venta.js?v=<?= (int) filemtime(__DIR__ . '/../js/registrar_venta.js') ?>"></script>
 </body>
 </html>

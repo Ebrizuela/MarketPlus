@@ -94,6 +94,7 @@ $productos = $data['productos'] ?? null;
 
 require_once '../funciones/validaciones.php';
 require_once '../funciones/autorizacion_ventas.php';
+require_once __DIR__ . '/../funciones/auditoria_helper.php';
 if (!is_string($rut) || trim($rut) === '' || !validarRut($rut)) {
     responder(['status' => 'error', 'message' => 'El RUT es obligatorio y debe tener un dígito verificador válido.'], 422);
 }
@@ -108,6 +109,10 @@ $productosSolicitados = [];
 foreach ($productos as $producto) {
     if (!is_array($producto)) {
         responder(['status' => 'error', 'message' => 'La lista contiene un producto inválido.'], 422);
+    }
+
+    if (array_diff(array_keys($producto), ['id_producto', 'cantidad']) !== []) {
+        responder(['status' => 'error', 'message' => 'Envíe únicamente el identificador y la cantidad de cada producto.'], 422);
     }
 
     $idProducto = enteroPositivo($producto['id_producto'] ?? null);
@@ -137,24 +142,31 @@ try {
     $pdo->beginTransaction();
 
     $stmtCliente = $pdo->prepare(
-        "SELECT id_cliente
+        "SELECT id_cliente, nombre, apellidos
          FROM Clientes
          WHERE {$rutNormalizadoDb} = :rut
          LIMIT 2
          FOR UPDATE"
     );
     $stmtCliente->execute([':rut' => $rutNormalizado]);
-    $clientes = $stmtCliente->fetchAll(PDO::FETCH_COLUMN);
+    $clientes = $stmtCliente->fetchAll(PDO::FETCH_ASSOC);
     if (count($clientes) > 1) {
         throw new ErrorValidacionVenta('Este RUT tiene registros duplicados. Solicite la revisión de los datos antes de vender.', 409);
     }
-    if (count($clientes) !== 1 || (int) $clientes[0] !== $idCliente) {
+    $cliente = $clientes[0] ?? null;
+    if (
+        !is_array($cliente)
+        || (int) $cliente['id_cliente'] !== $idCliente
+        || trim((string) $cliente['nombre']) === ''
+        || trim((string) $cliente['apellidos']) === ''
+    ) {
         throw new ErrorValidacionVenta('El cliente no corresponde al RUT validado. Verifíquelo nuevamente.', 422);
     }
 
-    $stmtPago = $pdo->prepare('SELECT id_medio_pago FROM Medio_pago WHERE id_medio_pago = :id');
+    $stmtPago = $pdo->prepare('SELECT id_medio_pago, nombre_medio FROM Medio_pago WHERE id_medio_pago = :id');
     $stmtPago->execute([':id' => $idMedioPago]);
-    if (!$stmtPago->fetchColumn()) {
+    $medioPago = $stmtPago->fetch(PDO::FETCH_ASSOC);
+    if (!$medioPago) {
         throw new ErrorValidacionVenta('El medio de pago seleccionado no es válido.', 422);
     }
 
@@ -243,10 +255,15 @@ try {
     }
 
     $detallesAuditoria = [
-        'modulo' => 'ventas',
         'id_venta' => $idVenta,
         'id_cliente' => $idCliente,
-        'id_medio_pago' => $idMedioPago,
+        'cliente' => trim((string) $cliente['nombre'] . ' ' . (string) $cliente['apellidos']),
+        'medio_pago' => [
+            'id_medio_pago' => (int) $medioPago['id_medio_pago'],
+            'nombre' => (string) $medioPago['nombre_medio']
+        ],
+        'subtotal' => formatearCentavos($totalCentavos),
+        'impuestos' => '0.00',
         'total' => formatearCentavos($totalCentavos),
         'productos' => array_map(
             static function (array $linea): array {
@@ -276,6 +293,16 @@ try {
         ':detalles' => $detallesAuditoriaJson,
         ':ip' => $ipOrigen
     ]);
+
+    registrarEventoAuditoria(
+        $pdo,
+        'Ventas',
+        'creacion',
+        'Venta registrada',
+        (string) $idVenta,
+        null,
+        $detallesAuditoria
+    );
 
     $pdo->commit();
     responder([

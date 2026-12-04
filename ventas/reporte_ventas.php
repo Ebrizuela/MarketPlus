@@ -58,7 +58,7 @@ $escapar = static function ($valor): string {
         </div>
         <div class="sales-header-actions">
             <div class="sales-actions">
-                <a href="../Supervisor/Dashboard_Supervisor.php" class="btn rounded-pill export-button export-button-secondary dashboard-button">
+                <a href="../Supervisor/index.php" class="btn rounded-pill export-button export-button-secondary dashboard-button">
                     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 8H2m0 0 5-5m-5 5 5 5"/></svg>
                     Volver al dashboard
                 </a>
