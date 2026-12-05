@@ -1,37 +1,47 @@
-```php
 <?php
-session_start();
-if (!isset($_SESSION['id_funcionario'])) {
-    header("Location: ../login.php");
-    exit;
-}
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../funciones/conexion.php';
 
-require_once '../funciones/conexion.php';
+requerirRol(['administrador', 'supervisor', 'vendedor']);
+
 $pdo = conectar();
 
-$id_vendedor_actual = $_SESSION['id_funcionario'];
+$usuario = $_SESSION['usuario'];
+$id_vendedor_actual = (int) $usuario['id'];
+$rol_actual = $usuario['rol'];
+
 $busqueda = trim($_GET['buscar'] ?? '');
 $busqueda_limpia = str_replace('#', '', $busqueda);
 
-$sql = "SELECT dv.id_detalle, v.id_venta, v.fecha, p.nombre AS producto, dv.cantidad, dv.precio_unitario, dv.subtotal, c.nombre AS cliente 
-        FROM Detalle_Ventas dv 
-        JOIN Ventas v ON dv.id_venta = v.id_venta 
-        JOIN Productos p ON dv.id_producto = p.id_producto 
-        JOIN Clientes c ON v.id_cliente = c.id_cliente 
-        WHERE v.id_vendedor = :id_vendedor";
+$sql = "SELECT v.id_ventas, v.fecha_hora, p.nombre AS producto, dv.cantidad, dv.precio_unitario, dv.subtotal,
+               COALESCE(NULLIF(CONCAT_WS(' ', c.nombre, c.apellidos), ''), 'Cliente general') AS cliente
+        FROM Detalle_Ventas dv
+        INNER JOIN Ventas v ON dv.id_ventas = v.id_ventas
+        LEFT JOIN Productos p ON dv.id_producto = p.id_producto
+        LEFT JOIN Clientes c ON v.id_cliente = c.id_cliente
+        WHERE 1 = 1";
 
-if ($busqueda_limpia !== '') {
-    $sql .= " AND (v.id_venta = :id_exacto OR c.nombre LIKE :texto OR p.nombre LIKE :texto)";
+if ($rol_actual === 'vendedor') {
+    $sql .= " AND v.id_funcionario = :id_vendedor";
 }
 
-$sql .= " ORDER BY v.fecha DESC, dv.id_detalle ASC";
+if ($busqueda_limpia !== '') {
+    $sql .= " AND (v.id_ventas = :id_exacto OR c.nombre LIKE :texto1 OR c.apellidos LIKE :texto2 OR p.nombre LIKE :texto3)";
+}
+
+$sql .= " ORDER BY v.fecha_hora DESC, v.id_ventas DESC";
 
 $stmt = $pdo->prepare($sql);
-$stmt->bindValue(':id_vendedor', $id_vendedor_actual, PDO::PARAM_INT);
+
+if ($rol_actual === 'vendedor') {
+    $stmt->bindValue(':id_vendedor', $id_vendedor_actual, PDO::PARAM_INT);
+}
 
 if ($busqueda_limpia !== '') {
     $stmt->bindValue(':id_exacto', intval($busqueda_limpia), PDO::PARAM_INT);
-    $stmt->bindValue(':texto', "%$busqueda_limpia%", PDO::PARAM_STR);
+    $stmt->bindValue(':texto1', "%$busqueda_limpia%", PDO::PARAM_STR);
+    $stmt->bindValue(':texto2', "%$busqueda_limpia%", PDO::PARAM_STR);
+    $stmt->bindValue(':texto3', "%$busqueda_limpia%", PDO::PARAM_STR);
 }
 
 $stmt->execute();
@@ -68,26 +78,26 @@ $detalles = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <div class="header">
         <div class="logo">MarketPlus | Detalle de Ventas</div>
         <div class="user-info">
-            <?php if(isset($_SESSION['id_rol']) && $_SESSION['id_rol'] == 1): ?>
+            <?php if (esAdmin()): ?>
                 <a href="../administrador/index.php" class="nav-link">Dashboard Admin</a>
             <?php endif; ?>
-            <span style="color: #666; font-size: 14px;">Vendedor ID: <?= $id_vendedor_actual ?></span>
+            <span style="color: #666; font-size: 14px;"><?= htmlspecialchars($usuario['nombre'] ?? 'Vendedor', ENT_QUOTES, 'UTF-8') ?> (ID: <?= $id_vendedor_actual ?>)</span>
         </div>
     </div>
 
     <form method="GET" class="search-box">
-        <input type="text" name="buscar" placeholder="Buscar por ID de Venta, Cliente o Producto..." value="<?= htmlspecialchars($busqueda) ?>">
+        <input type="text" name="buscar" placeholder="Buscar por ID de Venta, Cliente o Producto..." value="<?= htmlspecialchars($busqueda, ENT_QUOTES, 'UTF-8') ?>">
         <button type="submit" class="btn-search">Buscar</button>
-        <?php if($busqueda !== ''): ?>
-            <a href="<?= basename($_SERVER['PHP_SELF']) ?>" class="btn-clear">Limpiar</a>
+        <?php if ($busqueda !== ''): ?>
+            <a href="<?= htmlspecialchars(basename($_SERVER['PHP_SELF']), ENT_QUOTES, 'UTF-8') ?>" class="btn-clear">Limpiar</a>
         <?php endif; ?>
     </form>
 
     <table>
         <thead>
             <tr>
-                <th>ID Detalle</th>
                 <th>ID Venta</th>
+                <th>Fecha</th>
                 <th>Cliente</th>
                 <th>Producto</th>
                 <th>Cantidad</th>
@@ -99,13 +109,13 @@ $detalles = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <?php if (count($detalles) > 0): ?>
                 <?php foreach ($detalles as $d): ?>
                 <tr>
-                    <td><strong>#<?= $d['id_detalle'] ?></strong></td>
-                    <td>#<?= $d['id_venta'] ?></td>
-                    <td><?= htmlspecialchars($d['cliente']) ?></td>
-                    <td><?= htmlspecialchars($d['producto']) ?></td>
-                    <td><?= $d['cantidad'] ?></td>
-                    <td>$<?= number_format($d['precio_unitario'], 0, ',', '.') ?></td>
-                    <td class="total-badge">$<?= number_format($d['subtotal'], 0, ',', '.') ?></td>
+                    <td><strong>#<?= (int) $d['id_ventas'] ?></strong></td>
+                    <td><?= date('d/m/Y H:i', strtotime($d['fecha_hora'])) ?></td>
+                    <td><?= htmlspecialchars($d['cliente'], ENT_QUOTES, 'UTF-8') ?></td>
+                    <td><?= htmlspecialchars($d['producto'] ?? 'Producto no disponible', ENT_QUOTES, 'UTF-8') ?></td>
+                    <td><?= (int) $d['cantidad'] ?></td>
+                    <td>$<?= number_format((float) $d['precio_unitario'], 0, ',', '.') ?></td>
+                    <td class="total-badge">$<?= number_format((float) $d['subtotal'], 0, ',', '.') ?></td>
                 </tr>
                 <?php endforeach; ?>
             <?php else: ?>
@@ -119,5 +129,3 @@ $detalles = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 </body>
 </html>
-
-```
