@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../funciones/conexion.php';
 require_once __DIR__ . '/../funciones/imagenes_productos.php';
+require_once __DIR__ . '/../funciones/auditoria_helper.php';
 
 requerirRol(['administrador']);
 
@@ -43,7 +44,7 @@ try {
             try {
                 $pdo->beginTransaction();
                 $buscarProducto = $pdo->prepare(
-                    'SELECT id_producto, nombre FROM Productos WHERE id_producto = :id FOR UPDATE'
+                    'SELECT * FROM Productos WHERE id_producto = :id FOR UPDATE'
                 );
                 $buscarProducto->execute([':id' => $id]);
                 $producto = $buscarProducto->fetch(PDO::FETCH_ASSOC);
@@ -87,6 +88,26 @@ try {
                         $ventasHistoricas->execute([':id' => $id]);
                         $cantidadVentasHistoricas = (int) $ventasHistoricas->fetchColumn();
 
+                        $datosPrevios = [
+                            'id_producto' => (int) $producto['id_producto'],
+                            'nombre' => $producto['nombre'],
+                        ];
+                        foreach (['id_categorias', 'precio', 'stock'] as $campo) {
+                            if (array_key_exists($campo, $producto)) {
+                                $datosPrevios[$campo] = $producto[$campo];
+                            }
+                        }
+                        foreach ($columnasEstado as $columna) {
+                            $datosPrevios[$columna] = $producto[$columna] ?? null;
+                        }
+
+                        $datosNuevos = $datosPrevios;
+                        foreach ($columnasEstado as $columna) {
+                            $datosNuevos[$columna] = 0;
+                        }
+                        $datosNuevos['historial_ventas_conservado'] = true;
+                        $datosNuevos['ventas_historicas_conservadas'] = $cantidadVentasHistoricas;
+
                         $detalles = json_encode([
                             'producto_id' => (int) $producto['id_producto'],
                             'producto' => $producto['nombre'],
@@ -108,6 +129,17 @@ try {
                                 ? substr($_SERVER['HTTP_USER_AGENT'], 0, 255)
                                 : null,
                         ]);
+
+                        registrarEventoAuditoria(
+                            $pdo,
+                            'Productos',
+                            'desactivacion',
+                            'Producto dado de baja del catálogo (baja lógica)',
+                            (string) $id,
+                            $datosPrevios,
+                            $datosNuevos
+                        );
+
                         $pdo->commit();
                         $eliminado = true;
                     }
@@ -244,7 +276,7 @@ try {
 
     <header class="header" style="max-width: 1200px; margin: 0 auto 15px;">
         <div style="font-size: 22px; font-weight: bold; letter-spacing: 0.5px;">MarketPlus - Eliminar productos</div>
-        <a href="<?= htmlspecialchars(BASE_URL, ENT_QUOTES, 'UTF-8') ?>/administrador/dashboard_administrador.php" style="text-decoration: none;">Volver al dashboard</a>
+        <a href="<?= htmlspecialchars(BASE_URL, ENT_QUOTES, 'UTF-8') ?>/administrador/index.php" style="text-decoration: none;">Volver al dashboard</a>
     </header>
 
     <?php if ($mensaje !== ''): ?>

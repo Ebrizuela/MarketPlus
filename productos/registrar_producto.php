@@ -221,16 +221,17 @@ $urlCatalogo = '../index.php';
 
                         <!-- Código / SKU -->
                         <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" for="codigo">
+                            <label class="form-label fw-semibold" for="codigo_producto">
                                 <i class="bi bi-upc-scan text-primary me-1"></i> Código / SKU <span class="req">*</span>
                             </label>
                             <input type="text"
                                    name="codigo"
-                                   id="codigo"
+                                   id="codigo_producto"
                                    class="form-control <?= isset($errores['codigo']) ? 'is-invalid' : '' ?>"
                                    value="<?= htmlspecialchars($valores['codigo']) ?>"
                                    maxlength="50"
                                    required>
+                            <small id="codigo_producto_aviso"></small>
                             <span class="form-help">Identificador único del producto en inventario.</span>
                             <?php if (isset($errores['codigo'])): ?>
                                 <div class="error-feedback"><i class="bi bi-x-circle"></i> <?= htmlspecialchars($errores['codigo']) ?></div>
@@ -366,7 +367,7 @@ $urlCatalogo = '../index.php';
                         <a href="<?= htmlspecialchars($urlDashboard) ?>" class="btn btn-outline-secondary px-4">
                             <i class="bi bi-arrow-left me-1"></i> Cancelar
                         </a>
-                        <button type="submit" class="btn btn-primary px-4" id="btnGuardar">
+                        <button type="submit" class="btn btn-primary px-4" id="btn_guardar_producto">
                             <i class="bi bi-check-lg me-1"></i> Registrar Producto
                         </button>
                     </div>
@@ -411,5 +412,6 @@ $urlCatalogo = '../index.php';
             }
         }
     </script>
+    <script src="../js/productos_validacion.js"></script>
 </body>
 </html>

@@ -134,7 +134,6 @@ $catMostrar = $nombresSimples[$producto['categoria'] ?? ''] ?? ($producto['categ
                 <div class="menu-desplegable">
                     <a href="<?php echo BASE_URL; ?>/index.php">Catálogo Principal</a>
                     <a href="<?php echo BASE_URL; ?>/public/carrito.php">Ver Carrito</a>
-                    <a href="<?php echo BASE_URL; ?>/supervisor/devoluciones.php">Gestor de Devoluciones</a>
                     <div class="menu-divider"></div>
                     <?php if ($estaLogueado): ?>
                         <a href="<?php echo BASE_URL; ?>/includes/logout.php" class="item-logout">Cerrar Sesión</a>

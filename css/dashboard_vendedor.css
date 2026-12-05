@@ -1,9 +1,15 @@
 body.dashboard-vendedor-page {
     min-height: 100vh;
     padding: clamp(20px, 5vw, 56px) clamp(14px, 4vw, 40px);
+    color: #0f172a;
     background:
-        radial-gradient(ellipse at top left, rgba(59, 130, 246, 0.1), transparent 38%),
+        radial-gradient(ellipse at top left, rgba(59, 130, 246, 0.12), transparent 38%),
         #f1f5f9;
+}
+
+body.dashboard-vendedor-page,
+body.dashboard-vendedor-page * {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 .dashboard-vendedor {
@@ -12,18 +18,36 @@ body.dashboard-vendedor-page {
 }
 
 .dashboard-vendedor__header {
+    position: relative;
+    overflow: hidden;
     gap: 24px;
     margin-bottom: 28px;
     padding: clamp(20px, 3vw, 32px);
-    border: 1px solid rgba(226, 232, 240, 0.9);
+    border: 1px solid rgba(147, 197, 253, 0.45);
     border-radius: 20px;
-    background: rgba(255, 255, 255, 0.96);
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.07);
+    background:
+        radial-gradient(circle at 88% 18%, rgba(125, 211, 252, 0.24), transparent 28%),
+        linear-gradient(120deg, #1e3a8a 0%, #1d4ed8 62%, #2563eb 100%);
+    box-shadow: 0 16px 34px rgba(30, 64, 175, 0.18);
+}
+
+.dashboard-vendedor__header > div {
+    position: relative;
+    z-index: 1;
+}
+
+.dashboard-vendedor__eyebrow {
+    margin: 0 0 8px;
+    color: #bfdbfe;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
 }
 
 .dashboard-vendedor__title {
     margin: 0;
-    color: #1e3a8a;
+    color: #fff;
     font-size: clamp(22px, 3vw, 30px);
     line-height: 1.2;
     letter-spacing: -0.04em;
@@ -31,7 +55,7 @@ body.dashboard-vendedor-page {
 
 .dashboard-vendedor__greeting {
     margin: 9px 0 0;
-    color: #64748b;
+    color: rgba(239, 246, 255, 0.88);
     font-size: 15px;
 }
 
@@ -44,40 +68,50 @@ body.dashboard-vendedor-page {
 
 .dashboard-vendedor__role {
     padding: 8px 14px;
-    border: 1px solid #bfdbfe;
+    border: 1px solid rgba(219, 234, 254, 0.48);
     border-radius: 999px;
-    background: #eff6ff;
-    color: #1d4ed8;
+    background: rgba(239, 246, 255, 0.14);
+    color: #fff;
     font-size: 13px;
     font-weight: 700;
     white-space: nowrap;
+    backdrop-filter: blur(8px);
 }
 
 .dashboard-vendedor__logout {
     padding: 11px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 10px;
-    background: #dc2626;
+    background: rgba(15, 23, 42, 0.16);
+    color: #fff;
     white-space: nowrap;
+    transition: background 160ms ease, transform 160ms ease;
 }
 
 .dashboard-vendedor__logout:hover {
-    background: #b91c1c;
+    transform: translateY(-1px);
+    background: rgba(15, 23, 42, 0.3);
 }
 
 .dashboard-vendedor__summary {
+    position: relative;
+    overflow: hidden;
     margin-bottom: 34px;
     padding: clamp(22px, 4vw, 34px);
-    border: 1px solid #dbeafe;
+    border: 1px solid #bbf7d0;
     border-left: 5px solid #10b981;
     border-radius: 18px;
-    background: linear-gradient(115deg, #fff 0%, #f0fdf4 100%);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.045);
+    background:
+        radial-gradient(circle at 95% 0%, rgba(16, 185, 129, 0.1), transparent 28%),
+        linear-gradient(115deg, #fff 0%, #f0fdf4 100%);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.055);
 }
 
 .dashboard-vendedor .dashboard-vendedor__summary-title {
     margin: 0 0 12px;
-    color: #0f172a;
-    font-size: 20px;
+    color: #064e3b;
+    font-size: 21px;
+    letter-spacing: -0.02em;
 }
 
 .dashboard-vendedor .dashboard-vendedor__summary-text {
@@ -87,13 +121,21 @@ body.dashboard-vendedor-page {
 }
 
 .dashboard-vendedor__summary-text strong {
+    display: inline-block;
+    margin: 0 2px;
+    padding: 5px 10px;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    background: #dcfce7;
     color: #047857;
+    font-size: 14px;
 }
 
 .dashboard-vendedor__section-title {
     margin: 0 0 18px;
     color: #1e293b;
     font-size: 21px;
+    letter-spacing: -0.025em;
 }
 
 .dashboard-vendedor__grid {
@@ -103,6 +145,8 @@ body.dashboard-vendedor-page {
 }
 
 .dashboard-vendedor__link-card {
+    position: relative;
+    overflow: hidden;
     display: flex;
     min-width: 0;
     min-height: 210px;
@@ -121,10 +165,26 @@ body.dashboard-vendedor-page {
     transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
+.dashboard-vendedor__link-card::after {
+    position: absolute;
+    top: 16px;
+    right: 18px;
+    color: #94a3b8;
+    content: "↗";
+    font-size: 18px;
+    font-weight: 700;
+    transition: color 180ms ease, transform 180ms ease;
+}
+
 .dashboard-vendedor__link-card:hover {
     transform: translateY(-4px);
     border-color: #bfdbfe;
     box-shadow: 0 14px 28px rgba(37, 99, 235, 0.12);
+}
+
+.dashboard-vendedor__link-card:hover::after {
+    transform: translate(2px, -2px);
+    color: #2563eb;
 }
 
 .dashboard-vendedor__link-card:focus-visible,
@@ -144,10 +204,23 @@ body.dashboard-vendedor-page {
     font-size: 34px;
 }
 
+.dashboard-vendedor__link-card:nth-child(2) .dashboard-vendedor__icon {
+    background: #ecfdf5;
+}
+
+.dashboard-vendedor__link-card:nth-child(3) .dashboard-vendedor__icon {
+    background: #f5f3ff;
+}
+
+.dashboard-vendedor__link-card:nth-child(4) .dashboard-vendedor__icon {
+    background: #fff7ed;
+}
+
 .dashboard-vendedor .dashboard-vendedor__card-title {
     margin: 0 0 9px;
     color: #1d4ed8;
     font-size: 18px;
+    letter-spacing: -0.015em;
 }
 
 .dashboard-vendedor .dashboard-vendedor__card-description {
@@ -164,7 +237,7 @@ body.dashboard-vendedor-page {
     border: 1px solid #e2e8f0;
     border-radius: 18px;
     background: #fff;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.055);
 }
 
 .dashboard-vendedor__section-heading {
@@ -202,11 +275,14 @@ body.dashboard-vendedor-page {
     padding: 10px 15px;
     background: #2563eb;
     color: #fff;
-    transition: background 160ms ease;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.16);
+    transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 .dashboard-vendedor__history-button:hover {
+    transform: translateY(-1px);
     background: #1d4ed8;
+    box-shadow: 0 7px 14px rgba(37, 99, 235, 0.22);
 }
 
 .dashboard-vendedor__table-scroll {
@@ -232,7 +308,7 @@ body.dashboard-vendedor-page {
 }
 
 .dashboard-vendedor__table th {
-    background: #eff6ff;
+    background: #f1f5f9;
     color: #1e3a8a;
     font-weight: 700;
 }
@@ -242,7 +318,7 @@ body.dashboard-vendedor-page {
 }
 
 .dashboard-vendedor__table tbody tr:hover {
-    background: #f8fafc;
+    background: #f8fbff;
 }
 
 .dashboard-vendedor__table .dashboard-vendedor__sale-total {
@@ -259,6 +335,12 @@ body.dashboard-vendedor-page {
 
 .dashboard-vendedor__detail-link:hover {
     background: #eff6ff;
+}
+
+.dashboard-vendedor__history-button:focus-visible,
+.dashboard-vendedor__detail-link:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: 3px;
 }
 
 .dashboard-vendedor__sales-error,

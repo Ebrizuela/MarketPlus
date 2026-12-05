@@ -82,7 +82,7 @@ try {
     </header>
 
     <main class="vr-layout">
-        <!-- Formulario de alta -->
+        
         <section class="vr-card">
             <div class="vr-card-top"></div>
             <div class="vr-card-body">

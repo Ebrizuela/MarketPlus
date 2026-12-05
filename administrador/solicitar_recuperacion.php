@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </div>
                     <?php endif; ?>
 
-                    <form method="POST" action="">
+                    <form method="POST" action="" class="p-0">
                         <div class="mb-3">
                             <label for="correo" class="form-label">Correo electrónico registrado</label>
                             <input type="email" class="form-control" id="correo" name="correo" placeholder="ejemplo@marketplus.cl" required autocomplete="email">
@@ -86,6 +86,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </div>
                         <button type="submit" class="btn btn-primary w-100">Enviar enlace de recuperación</button>
                     </form>
+                    <div class="mt-2">
+                        <a href="../login.php" class="btn btn-outline-primary w-100">Volver a Login</a>
+                    </div>
                 </div>
             </div>
         </div>

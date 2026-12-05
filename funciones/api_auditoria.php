@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/conexiones.php';
+require_once __DIR__ . '/conexion.php';
 require_once __DIR__ . '/../auditor/middleware.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -21,6 +21,36 @@ function apiAuditoriaFechaValida(string $fecha): bool
     return $parsed !== false && $parsed->format('Y-m-d') === $fecha;
 }
 
+function apiAuditoriaFechaLimiteUtc(string $fecha, bool $diaSiguiente = false): string
+{
+    $zonaLocal = new DateTimeZone('America/Santiago');
+    $zonaUtc = new DateTimeZone('UTC');
+    $limite = DateTimeImmutable::createFromFormat('!Y-m-d', $fecha, $zonaLocal);
+    if ($limite === false) {
+        throw new InvalidArgumentException('Fecha de auditoría inválida.');
+    }
+
+    if ($diaSiguiente) {
+        $limite = $limite->modify('+1 day');
+    }
+
+    return $limite->setTimezone($zonaUtc)->format('Y-m-d H:i:s');
+}
+
+function apiAuditoriaFechaEventoIso(string $fecha): string
+{
+    $evento = DateTimeImmutable::createFromFormat(
+        '!Y-m-d H:i:s',
+        $fecha,
+        new DateTimeZone('UTC')
+    );
+    if ($evento === false) {
+        throw new UnexpectedValueException('La fecha del evento no tiene un formato válido.');
+    }
+
+    return $evento->format('Y-m-d\TH:i:s\Z');
+}
+
 function apiAuditoriaParametro(string $nombre): string
 {
     $valor = $_GET[$nombre] ?? '';
@@ -32,6 +62,7 @@ function apiAuditoriaParametro(string $nombre): string
 
 try {
     $pdo = conectar();
+    $pdo->exec("SET time_zone = '+00:00'");
 
     if (!auditorEstaAutorizado($pdo)) {
         auditorRegistrarRechazo($pdo, 'Intento de consulta API sin rol Auditor o segundo factor válido.');
@@ -62,6 +93,7 @@ try {
             apiAuditoriaResponder(404, ['error' => 'Evento no encontrado.']);
         }
 
+        $evento['fecha_evento'] = apiAuditoriaFechaEventoIso((string)$evento['fecha_evento']);
         foreach (['datos_previos', 'datos_nuevos'] as $campo) {
             $evento[$campo] = $evento[$campo] === null
                 ? null
@@ -92,11 +124,11 @@ try {
     $params = [];
     if ($fechaInicio !== '') {
         $where[] = 'fecha_evento >= :fecha_inicio';
-        $params[':fecha_inicio'] = $fechaInicio . ' 00:00:00';
+        $params[':fecha_inicio'] = apiAuditoriaFechaLimiteUtc($fechaInicio);
     }
     if ($fechaFin !== '') {
-        $where[] = 'fecha_evento < DATE_ADD(:fecha_fin, INTERVAL 1 DAY)';
-        $params[':fecha_fin'] = $fechaFin . ' 00:00:00';
+        $where[] = 'fecha_evento < :fecha_fin';
+        $params[':fecha_fin'] = apiAuditoriaFechaLimiteUtc($fechaFin, true);
     }
     foreach (['modulo', 'tipo_evento'] as $filter) {
         $value = apiAuditoriaParametro($filter);
@@ -139,8 +171,16 @@ try {
     $stmt->bindValue(':desplazamiento', $offset, PDO::PARAM_INT);
     $stmt->execute();
 
+    $eventos = array_map(
+        static function (array $evento): array {
+            $evento['fecha_evento'] = apiAuditoriaFechaEventoIso((string)$evento['fecha_evento']);
+            return $evento;
+        },
+        $stmt->fetchAll(PDO::FETCH_ASSOC)
+    );
+
     apiAuditoriaResponder(200, [
-        'eventos' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+        'eventos' => $eventos,
         'paginacion' => [
             'pagina' => $page,
             'por_pagina' => $perPage,

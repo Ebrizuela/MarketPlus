@@ -6,10 +6,14 @@ require_once __DIR__ . '/../funciones/productos_funciones.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
+$rolActual = strtolower((string) ($_SESSION['usuario']['rol'] ?? ''));
 
-if (!estaLogueado() || !esAdmin()) {
+if (!estaLogueado() || !in_array($rolActual, ['administrador', 'supervisor'], true)) {
     http_response_code(403);
-    echo json_encode(['existe' => null, 'mensaje' => 'No tienes permisos para validar códigos de producto.']);
+    echo json_encode([
+        'existe' => null,
+        'mensaje' => 'No tienes permisos para verificar códigos.'
+    ]);
     exit();
 }
 

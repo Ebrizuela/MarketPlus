@@ -51,24 +51,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['actualizar'])) {
                 $imagen_path = null;
             }
 
-            if (isset($_FILES['imagen']) && $_FILES['imagen']['error'] === UPLOAD_ERR_OK) {
-                $directorio_subidas = __DIR__ . '/../img/';
-                if (!is_dir($directorio_subidas)) {
-                    mkdir($directorio_subidas, 0777, true);
+            if (isset($_FILES['imagen']) && $_FILES['imagen']['error'] !== UPLOAD_ERR_NO_FILE) {
+                if ($_FILES['imagen']['error'] !== UPLOAD_ERR_OK) {
+                    throw new Exception("Error al subir la imagen (código PHP: " . $_FILES['imagen']['error'] . ").");
                 }
 
+                $directorio_subidas = dirname(__DIR__) . '/img/';
+                if (!is_dir($directorio_subidas) && !mkdir($directorio_subidas, 0775, true)) {
+                    throw new Exception("No se pudo crear la carpeta img/ en el servidor.");
+                }
+                if (!is_writable($directorio_subidas)) {
+                    throw new Exception("La carpeta img/ no tiene permisos de escritura en el servidor QA.");
+                }
+
+                $nombre_limpio = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename($_FILES['imagen']['name']));
+                $nombre_archivo = time() . '_' . $nombre_limpio;
+                $ruta_destino = $directorio_subidas . $nombre_archivo;
+
+                if (!move_uploaded_file($_FILES['imagen']['tmp_name'], $ruta_destino)) {
+                    throw new Exception("No se pudo guardar la imagen en el servidor.");
+                }
+
+                // Borrar imagen anterior solo después de confirmar que la nueva se guardó bien
                 if (!empty($_POST['imagen_actual']) && (strpos($_POST['imagen_actual'], 'img/') === 0 || strpos($_POST['imagen_actual'], 'uploads/') === 0)) {
-                    $antiguo = __DIR__ . '/../' . $_POST['imagen_actual'];
+                    $antiguo = dirname(__DIR__) . '/' . $_POST['imagen_actual'];
                     if (file_exists($antiguo)) {
                         @unlink($antiguo);
                     }
                 }
 
-                $nombre_archivo = time() . '_' . basename($_FILES['imagen']['name']);
-                $ruta_destino = $directorio_subidas . $nombre_archivo;
-                if (move_uploaded_file($_FILES['imagen']['tmp_name'], $ruta_destino)) {
-                    $imagen_path = 'img/' . $nombre_archivo;
-                }
+                $imagen_path = 'img/' . $nombre_archivo;
             }
             
             $stmtUp = $conn->prepare("UPDATE Productos SET codigo = ?, nombre = ?, descripcion = ?, precio = ?, stock = ?, imagen = ? WHERE id_producto = ?");
@@ -180,11 +192,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['actualizar'])) {
                     <label style="display: block; font-weight: bold; margin-bottom: 10px; color: #004080; text-align: left; font-size: 13px;">IMAGEN DEL PRODUCTO</label>
                     
                     <?php 
-                    $img_prod = function_exists('obtenerImagenProducto') ? obtenerImagenProducto($producto, __DIR__ . '/../') : ($producto['imagen'] ?? null);
-                    if ($img_prod): 
+                    $img_prod = obtenerImagenProducto($producto, dirname(__DIR__));
+                    if ($img_prod !== null): 
                     ?>
                         <div style="margin-bottom: 12px; background: #fff; padding: 5px; border-radius: 6px; border: 1px solid #ccc;">
-                            <img src="../<?= htmlspecialchars(ltrim($img_prod, '/')) ?>" alt="Vista previa" style="width: 100%; height: 180px; object-fit: contain; display: block; margin: 0 auto;">
+                            <img src="<?= htmlspecialchars($img_prod, ENT_QUOTES, 'UTF-8') ?>" alt="Vista previa" style="width: 100%; height: 180px; object-fit: contain; display: block; margin: 0 auto;">
                         </div>
                         <div style="text-align: left; margin-bottom: 15px;">
                             <label style="font-size: 12px; color: #dc2626; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; background: #fee2e2; padding: 6px 10px; border-radius: 6px; border: 1px solid #fca5a5; width: 100%; box-sizing: border-box;">
@@ -205,10 +217,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['actualizar'])) {
                 </div>
 
                 <div style="grid-column: 1 / -1; margin-top: 10px;">
-    <button type="submit" name="actualizar" class="btn-submit" style="width: 100%; background: #004080; color: white; padding: 12px; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer;">
-        Guardar Cambios y Actualizar
-    </button>
-</div>
+                    <button type="submit" name="actualizar" class="btn-submit" style="width: 100%; background: #004080; color: white; padding: 12px; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer;">
+                        Guardar Cambios y Actualizar
+                    </button>
+                </div>
             </form>
         <?php elseif ($busqueda_realizada): ?>
             <p style="color: #c82333; font-weight: bold; text-align: center; margin-bottom: 25px;">No se encontró ningún producto con el identificador seleccionado.</p>
@@ -221,11 +233,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['actualizar'])) {
                     <div style="background: #fff; border: 1px solid #d1d5db; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
                             <?php 
-                            $img_card = function_exists('obtenerImagenProducto') ? obtenerImagenProducto($lp, __DIR__ . '/../') : ($lp['imagen'] ?? null);
-                            if ($img_card): 
+                            $img_card = obtenerImagenProducto($lp, dirname(__DIR__));
+                            if ($img_card !== null): 
                             ?>
                                 <div style="width: 100%; height: 160px; background: #ffffff; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 8px; box-sizing: border-box;">
-                                    <img src="../<?= htmlspecialchars(ltrim($img_card, '/')) ?>" alt="Producto" style="max-width: 100%; max-height: 100%; object-fit: contain; display: block;">
+                                    <img src="<?= htmlspecialchars($img_card, ENT_QUOTES, 'UTF-8') ?>" alt="Producto" style="max-width: 100%; max-height: 100%; object-fit: contain; display: block;">
                                 </div>
                             <?php else: ?>
                                 <div style="width: 100%; height: 160px; background: #e5e7eb; display: flex; align-items: center; justify-content: center; color: #6b7280; font-size: 12px; border-bottom: 1px solid #e5e7eb;">
