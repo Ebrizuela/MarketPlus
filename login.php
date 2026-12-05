@@ -22,7 +22,7 @@ require_once __DIR__ . '/funciones/conexion.php';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Iniciar Sesión - MarketPlus</title>
-    <link rel="stylesheet" href="css/consultar_ventas.css">
+    <link rel="stylesheet" href="css/login.css">
 </head>
 <body>
 <div class="login-card">

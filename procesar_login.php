@@ -3,6 +3,7 @@ require_once __DIR__ . '/funciones/sesion_segura.php';
 iniciarSesionSegura();
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/funciones/conexion.php';
+require_once __DIR__ . '/funciones/auditoria_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: login.php');
@@ -24,6 +25,22 @@ if ($correo === '') {
 }
 
 $pdo = conectar();
+
+$registrarIntentoFallido = static function (string $correoIntento, string $motivo) use ($pdo): void {
+    registrarEventoAuditoria(
+        $pdo,
+        'Autenticacion',
+        'login_fallido',
+        'Intento de inicio de sesión fallido',
+        null,
+        null,
+        [
+            'correo' => $correoIntento,
+            'motivo' => $motivo,
+        ]
+    );
+};
+
 $columnaActivo = $pdo->query("SHOW COLUMNS FROM funcionarios LIKE 'activo'");
 $filtroActivo = $columnaActivo->rowCount() > 0
     ? ' AND (f.activo = 1 OR f.activo IS NULL)'
@@ -38,6 +55,7 @@ $stmt->execute([$correo]);
 $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$usuario) {
+    $registrarIntentoFallido($correo, 'usuario_no_encontrado');
     header('Location: login.php?error=1');
     exit;
 }
@@ -57,6 +75,7 @@ if (!$claveValida && hash_equals($claveGuardada, $password)) {
 }
 
 if (!$claveValida) {
+    $registrarIntentoFallido($correo, 'contrasena_incorrecta');
     header('Location: login.php?error=1');
     exit;
 }
@@ -79,6 +98,19 @@ iniciarSesionUsuario($usuario, $rol);
 if (in_array($rol, ['administrador', 'supervisor', 'vendedor'], true)) {
     regenerarTokenInicioSesion();
 }
+
+registrarEventoAuditoria(
+    $pdo,
+    'Autenticacion',
+    'login_exitoso',
+    'Inicio de sesión exitoso',
+    (string) $usuario['id_funcionario'],
+    null,
+    [
+        'correo' => $correo,
+        'rol' => $rol,
+    ]
+);
 
 header('Location: ' . $destinos[$rol]);
 exit;
