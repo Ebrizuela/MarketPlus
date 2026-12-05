@@ -1,29 +1,32 @@
 <?php
-if (file_exists('../funciones/conexion.php')) {
-    require_once '../funciones/conexion.php';
-} elseif (file_exists('../conexion.php')) {
-    require_once '../conexion.php';
-} else {
-    require_once 'conexion.php';
-}
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../funciones/conexion.php';
+require_once __DIR__ . '/../funciones/imagenes_productos.php';
 
-$sql = "SELECT 
-            p.id_producto, 
-            p.nombre AS producto, 
-            p.descripcion, 
-            p.precio, 
-            p.stock, 
-            c.nombre AS categoria 
-        FROM Productos p
-        LEFT JOIN Categorias c ON p.id_categorias = c.id_categorias
-        ORDER BY p.id_producto ASC";
+requerirRol(['supervisor']);
 
-$pdo = conectar();
 try {
-    $stmt = $pdo->query($sql);
+    $pdo = conectar();
+    $stmt = $pdo->query(
+        "SELECT
+            p.id_producto,
+            p.codigo,
+            p.nombre AS producto,
+            p.descripcion,
+            p.imagen,
+            p.precio,
+            p.stock,
+            p.activo,
+            c.nombre AS categoria
+         FROM Productos p
+         LEFT JOIN Categorias c ON p.id_categorias = c.id_categorias
+         ORDER BY p.id_producto ASC"
+    );
     $productos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
-    die("Error al consultar productos: " . $e->getMessage());
+    error_log('Error al consultar productos para supervisión: ' . $e->getMessage());
+    http_response_code(500);
+    exit('No se pudo cargar el listado de productos.');
 }
 ?>
 <!DOCTYPE html>
@@ -32,7 +35,7 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Supervisión - Productos</title>
-    <link rel="stylesheet" href="../css/supervisor_productos.css?v=20261123">
+    <link rel="stylesheet" href="../css/supervisor_productos.css?v=20261204-images">
 </head>
 <body class="supervisor-page">
     <div class="container">
@@ -50,11 +53,22 @@ try {
         </header>
 
         <section class="toolbar">
-            <div class="search-box">
-                <input type="text" id="searchInput" placeholder="Filtrar por producto o categoría...">
+            <div class="filters">
+                <div class="search-box">
+                    <label class="filter-label" for="searchInput">Buscar productos</label>
+                    <input type="search" id="searchInput" placeholder="Código, producto, categoría o descripción...">
+                </div>
+                <div class="state-filter">
+                    <label class="filter-label" for="estadoFilter">Estado</label>
+                    <select id="estadoFilter">
+                        <option value="todos">Todos</option>
+                        <option value="activo">Activos</option>
+                        <option value="inactivo">Inactivos</option>
+                    </select>
+                </div>
             </div>
             <div class="actions">
-                <a href="exportar_reporte.php" class="btn btn-export">
+                <a id="exportarReporte" href="exportar_reporte.php" class="btn btn-export">
                     ⬇ Generar Reporte Stock/Precios
                 </a>
             </div>
@@ -65,45 +79,74 @@ try {
                 <thead>
                     <tr>
                         <th>ID</th>
-                        <th>Producto</th>
+                        <th>Imagen</th>
+                        <th>Código / Producto</th>
                         <th>Categoría</th>
                         <th>Descripción</th>
                         <th>Precio Unitario</th>
                         <th>Stock Actual</th>
-                        <th>Estado Disponibilidad</th>
+                        <th>Estado</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="productosBody">
                     <?php if (!empty($productos)): ?>
                         <?php foreach ($productos as $item): ?>
-                            <tr>
-                                <td><?= htmlspecialchars($item['id_producto'], ENT_QUOTES, 'UTF-8') ?></td>
-                                <td><strong><?= htmlspecialchars($item['producto'], ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                <td><?= htmlspecialchars($item['categoria'] ?? 'Sin Categoría', ENT_QUOTES, 'UTF-8') ?></td>
-                                <td><?= htmlspecialchars($item['descripcion'] ?? 'Sin descripción', ENT_QUOTES, 'UTF-8') ?></td>
-                                <td>$<?= number_format($item['precio'], 0, ',', '.') ?></td>
-                                <td><?= htmlspecialchars($item['stock'], ENT_QUOTES, 'UTF-8') ?></td>
-                                <td>
-                                    <?php if ($item['stock'] > 10): ?>
-                                        <span class="badge badge-success">Disponible</span>
-                                    <?php elseif ($item['stock'] > 0): ?>
-                                        <span class="badge badge-warning">Stock Crítico</span>
+                            <?php $estado = (int) $item['activo'] === 1 ? 'activo' : 'inactivo'; ?>
+                            <?php
+                            $imagenProducto = obtenerImagenProducto($item, dirname(__DIR__));
+                            $textoBusqueda = implode(' ', array_filter([
+                                trim((string) ($item['codigo'] ?? '')),
+                                trim((string) $item['producto']),
+                                trim((string) ($item['categoria'] ?? '')),
+                                trim((string) ($item['descripcion'] ?? '')),
+                            ], 'strlen'));
+                            ?>
+                            <tr
+                                data-estado="<?= $estado ?>"
+                                data-search="<?= htmlspecialchars($textoBusqueda, ENT_QUOTES, 'UTF-8') ?>"
+                            >
+                                <td><?= (int) $item['id_producto'] ?></td>
+                                <td class="product-image-cell">
+                                    <?php if ($imagenProducto !== null): ?>
+                                        <img
+                                            src="<?= htmlspecialchars($imagenProducto, ENT_QUOTES, 'UTF-8') ?>"
+                                            alt="Imagen de <?= htmlspecialchars($item['producto'], ENT_QUOTES, 'UTF-8') ?>"
+                                            loading="lazy"
+                                        >
                                     <?php else: ?>
-                                        <span class="badge badge-danger">Agotado / Inactivo</span>
+                                        <span class="image-unavailable">Sin imagen</span>
                                     <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if (!empty($item['codigo'])): ?>
+                                        <span class="product-code"><?= htmlspecialchars($item['codigo'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <?php endif; ?>
+                                    <strong><?= htmlspecialchars($item['producto'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                </td>
+                                <td><?= htmlspecialchars($item['categoria'] ?? 'Sin categoría', ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><?= htmlspecialchars($item['descripcion'] ?? 'Sin descripción', ENT_QUOTES, 'UTF-8') ?></td>
+                                <td>$<?= number_format((float) $item['precio'], 0, ',', '.') ?></td>
+                                <td><?= (int) $item['stock'] ?></td>
+                                <td>
+                                    <span class="badge <?= $estado === 'activo' ? 'badge-active' : 'badge-inactive' ?>">
+                                        <?= $estado === 'activo' ? 'Activo' : 'Inactivo' ?>
+                                    </span>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="7" class="empty-msg">No existen productos registrados en la base de datos.</td>
+                            <td colspan="8" class="empty-msg">No existen productos registrados en la base de datos.</td>
                         </tr>
                     <?php endif; ?>
+                    <tr id="noResults" hidden>
+                        <td colspan="8" class="empty-msg">No hay productos que coincidan con los filtros seleccionados.</td>
+                    </tr>
                 </tbody>
             </table>
         </main>
     </div>
 
-    <script src="/js/supervisor_productos.js?v=20261123"></script>
+    <script src="../js/supervisor_productos.js?v=20261204"></script>
 </body>
 </html>

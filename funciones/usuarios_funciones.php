@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/auditoria_helper.php';
 
 function validarContrasena($contrasena) {
     return strlen($contrasena) >= 8
@@ -49,7 +50,7 @@ function registrarPersona($pdo, $nombre, $apellido, $correo, $contrasena, $id_ro
     $sql = "INSERT INTO funcionarios (id_rol, nombre, apellido, rut, direccion, telefono, correo, contrasena) 
             VALUES (:id_rol, :nombre, :apellido, :rut, :direccion, :telefono, :correo, :contrasena)";
     $stmt = $pdo->prepare($sql);
-    return $stmt->execute([
+    $registrado = $stmt->execute([
         ':id_rol'     => $id_rol,
         ':nombre'     => $nombre,
         ':apellido'   => $apellido,
@@ -59,6 +60,28 @@ function registrarPersona($pdo, $nombre, $apellido, $correo, $contrasena, $id_ro
         ':correo'     => $correo,
         ':contrasena' => $hashContrasena
     ]);
+    if (!$registrado) {
+        return false;
+    }
+
+    $idFuncionario = (int) $pdo->lastInsertId();
+    registrarEventoAuditoria(
+        $pdo,
+        'Funcionarios',
+        'creacion',
+        'Funcionario creado',
+        (string) $idFuncionario,
+        null,
+        [
+            'id_funcionario' => $idFuncionario,
+            'nombre' => $nombre,
+            'apellido' => $apellido,
+            'correo' => $correo,
+            'id_rol' => (int) $id_rol,
+        ]
+    );
+
+    return true;
 }
 
 function enviarCorreoBienvenida($nombre, $apellido, $correo) {
@@ -239,6 +262,30 @@ function actualizarFuncionario($pdo, $id_funcionario, $nombre, $apellido, $corre
                 ':id_rol'   => $id_rol,
                 ':id'       => $id_funcionario
             ]);
+
+            registrarEventoAuditoria(
+                $pdo,
+                'Funcionarios',
+                'edicion',
+                'Funcionario actualizado',
+                (string) $id_funcionario,
+                [
+                    'nombre' => $funcionarioAnterior['nombre'],
+                    'apellido' => $funcionarioAnterior['apellido'],
+                    'correo' => $funcionarioAnterior['correo'],
+                    'id_rol' => $funcionarioAnterior['id_rol'] !== null
+                        ? (int) $funcionarioAnterior['id_rol']
+                        : null,
+                    'rol' => $funcionarioAnterior['nombre_rol'] ?? null,
+                ],
+                [
+                    'nombre' => $nombre,
+                    'apellido' => $apellido,
+                    'correo' => $correo,
+                    'id_rol' => (int) $id_rol,
+                    'rol' => $nombreRolNuevo,
+                ]
+            );
 
             $detallesAuditoria = json_encode([
                 'funcionario_id' => (int) $id_funcionario,

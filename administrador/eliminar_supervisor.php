@@ -1,32 +1,13 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../funciones/conexion.php';
+require_once __DIR__ . '/../funciones/auditoria_helper.php';
 
 requerirRol(['administrador']);
 
 $pdo = conectar();
 $mensaje = $_SESSION['mensaje_eliminar_supervisor'] ?? '';
 unset($_SESSION['mensaje_eliminar_supervisor']);
-
-$columnaActivo = $pdo->query("SHOW COLUMNS FROM funcionarios LIKE 'activo'");
-if ($columnaActivo->rowCount() === 0) {
-    $pdo->exec('ALTER TABLE funcionarios ADD COLUMN activo TINYINT(1) NOT NULL DEFAULT 1');
-}
-
-$pdo->exec("CREATE TABLE IF NOT EXISTS auditoria_usuarios (
-    id_auditoria INT AUTO_INCREMENT PRIMARY KEY,
-    id_usuario_afectado INT NOT NULL,
-    accion VARCHAR(50) NOT NULL,
-    realizado_por VARCHAR(100) NOT NULL,
-    fecha_hora DATETIME DEFAULT CURRENT_TIMESTAMP,
-    detalles VARCHAR(255)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-$columnaIdAuditoria = $pdo->query("SHOW COLUMNS FROM auditoria_usuarios LIKE 'id_auditoria'")
-    ->fetch(PDO::FETCH_ASSOC);
-if ($columnaIdAuditoria && stripos($columnaIdAuditoria['Extra'], 'auto_increment') === false) {
-    $pdo->exec('ALTER TABLE auditoria_usuarios MODIFY id_auditoria INT NOT NULL AUTO_INCREMENT');
-}
 
 if (empty($_SESSION['csrf_eliminar_supervisor'])) {
     $_SESSION['csrf_eliminar_supervisor'] = bin2hex(random_bytes(32));
@@ -48,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $pdo->beginTransaction();
         $consulta = $pdo->prepare(
-            "SELECT f.id_funcionario, f.nombre, f.apellido
+            "SELECT f.id_funcionario, f.nombre, f.apellido, f.activo
              FROM funcionarios f
              INNER JOIN Roles r ON r.id_rol = f.id_rol
              WHERE f.id_funcionario = :id
@@ -74,23 +55,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ventasHistoricas->execute([':id' => $idFuncionario]);
         $cantidadVentasHistoricas = (int) $ventasHistoricas->fetchColumn();
 
-        $usuarioAdministrador = $_SESSION['usuario'];
-        $correoAdministrador = trim((string) ($usuarioAdministrador['correo'] ?? ''));
-        $nombreAdministrador = trim((string) ($usuarioAdministrador['nombre'] ?? ''));
-        $realizadoPor = $correoAdministrador !== '' ? $correoAdministrador : ($nombreAdministrador !== '' ? $nombreAdministrador : 'Administrador');
-
-        $auditar = $pdo->prepare(
-            "INSERT INTO auditoria_usuarios
-                (id_usuario_afectado, accion, realizado_por, fecha_hora, detalles)
-             VALUES
-                (:id, 'ELIMINACION_LOGICA', :admin, NOW(), :detalles)"
+        registrarEventoAuditoria(
+            $pdo,
+            'Funcionarios',
+            'desactivacion',
+            'Supervisor dado de baja (baja lógica)',
+            (string) $idFuncionario,
+            [
+                'id_funcionario' => (int) $supervisor['id_funcionario'],
+                'nombre' => $supervisor['nombre'],
+                'apellido' => $supervisor['apellido'],
+                'activo' => $supervisor['activo'] !== null
+                    ? (int) $supervisor['activo']
+                    : null,
+            ],
+            [
+                'id_funcionario' => (int) $supervisor['id_funcionario'],
+                'nombre' => $supervisor['nombre'],
+                'apellido' => $supervisor['apellido'],
+                'activo' => 0,
+                'ventas_historicas_conservadas' => $cantidadVentasHistoricas,
+            ]
         );
-        $auditar->execute([
-            ':id' => $idFuncionario,
-            ':admin' => $realizadoPor,
-            ':detalles' => 'Baja lógica realizada por administrador; '
-                . $cantidadVentasHistoricas . ' ventas históricas conservadas.',
-        ]);
 
         $pdo->commit();
         $_SESSION['mensaje_eliminar_supervisor'] = 'Supervisor dado de baja correctamente; su historial de ventas se conservó.';
