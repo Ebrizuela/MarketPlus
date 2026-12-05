@@ -7,6 +7,7 @@ require_once __DIR__ . '/../funciones/productos_funciones.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
+<<<<<<< Updated upstream
 function responder(int $estado, ?bool $existe, string $mensaje): void {
     http_response_code($estado);
 
@@ -15,6 +16,16 @@ function responder(int $estado, ?bool $existe, string $mensaje): void {
         'mensaje' => $mensaje
     ], JSON_UNESCAPED_UNICODE);
 
+=======
+$rolActual = strtolower((string) ($_SESSION['usuario']['rol'] ?? ''));
+
+if (!estaLogueado() || !in_array($rolActual, ['administrador', 'supervisor'], true)) {
+    http_response_code(403);
+    echo json_encode([
+        'existe' => null,
+        'mensaje' => 'No tienes permisos para verificar códigos.'
+    ]);
+>>>>>>> Stashed changes
     exit();
 }
 
